@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>CSV Markdown Workbench</title>
+  <style>
+    :root { --ink:#19292d; --muted:#506064; --line:#c7d1cd; --paper:#fafbf7; --accent:#6b3d68; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); background:var(--paper); font:16px/1.55 "Inter",system-ui,sans-serif; }
+    main { width:min(100% - 2rem,920px); margin:2.7rem auto 5rem; }
+    header { border-top:5px solid var(--accent); border-bottom:1px solid var(--line); padding:1.8rem 0 1.6rem; margin-bottom:1.5rem; }
+    h1 { font-family:Georgia,"Times New Roman",serif; font-weight:500; font-size:clamp(2.5rem,7vw,4.6rem); line-height:1.04; letter-spacing:-.045em; margin:.2rem 0 .65rem; }
+    h2 { font-size:1.18rem; margin:.3rem 0 .8rem; }
+    p { margin:.45rem 0; }
+    header p,small,.hint { color:var(--muted); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:1rem; }
+    section { border:1px solid var(--line); border-radius:.55rem; background:white; padding:clamp(.9rem,3vw,1.5rem); margin:1rem 0; }
+    label { display:block; font-weight:600; margin:.55rem 0; }
+    input,select,textarea { display:block; width:100%; border:1px solid #909d9a; border-radius:.3rem; background:white; color:var(--ink); font:inherit; padding:.55rem .65rem; margin-top:.25rem; }
+    textarea,pre,code { font: .93rem/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; }
+    textarea { min-height:9rem; resize:vertical; }
+    pre { margin:0; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
+    :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+    .actions { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; margin:.9rem 0 .3rem; }
+    button { background:white; color:var(--ink); border:1px solid #899793; border-radius:.35rem; padding:.55rem .9rem; font:600 .94rem/1.3 inherit; font-family:inherit; font-weight:600; cursor:pointer; }
+    button.primary { background:var(--accent); color:white; border-color:var(--accent); }
+    button:disabled { opacity:.5; cursor:default; }
+    #status { min-height:1.5rem; color:var(--accent); margin:.7rem 0; font-weight:600; }
+    #status.error { color:#992f2d; }
+    .scroll { overflow:auto; }
+    table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+    td,th { border-bottom:1px solid var(--line); padding:.5rem; text-align:left; vertical-align:top; }
+    footer { border-top:1px solid var(--line); padding-top:.8rem; color:var(--muted); font-size:.9rem; }
+    a { color:var(--accent); }
+    
+  </style>
+</head>
+<body>
+<main>
+<header><h1>CSV Markdown Workbench</h1><p>Convert CSV or TSV into a GitHub Markdown table with a rendered preview and configurable column alignment.</p><p lang="zh-CN">把 CSV 或制表符分隔的数据转换成 GitHub Markdown 表格，预览并导出。</p></header>
+<section><label>Delimited text · 表格原文<textarea id="source" spellcheck="false"></textarea></label><div class="grid"><label>Delimiter · 分隔符<select id="delimiter"><option value=",">Comma · 逗号</option><option value="tab">Tab · 制表符</option><option value=";">Semicolon · 分号</option></select></label><label>Alignment · 对齐<select id="align"><option value="auto">Right-align numeric columns</option><option value="left">All left</option><option value="center">All centered</option></select></label></div><div class="actions"><button class="primary" id="convert">Convert · 转换</button><button id="demo">Load example · 示例</button><button id="save" disabled>Download .md</button></div></section>
+<section><h2>Preview · 预览</h2><div class="scroll"><table id="preview"></table></div></section><section><h2>Markdown</h2><pre id="output"></pre></section>
+<p id="status" role="status" aria-live="polite"></p>
+<footer>Runs locally in your browser · <a href="https://github.com/DamienHarry/csv-markdown-workbench">Source and usage</a> · MIT</footer>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+function statusMessage(message, error = false) {
+  $("status").textContent = message;
+  $("status").classList.toggle("error", error);
+}
+function downloadText(name, content, type = "text/plain;charset=utf-8") {
+  const url = URL.createObjectURL(new Blob([content], {type}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function readTable(source, delimiter = ",") {
+  const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  if (!text.trim()) throw Error("Enter a table with a header row.");
+  const rows = [];
+  let row = [], cell = "", quoted = false, closed = false;
+  function finishCell() { row.push(cell); cell=""; closed=false; }
+  for (let i=0; i<text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i+1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') { quoted=false; closed=true; }
+      else cell += ch;
+    } else if (ch === delimiter) finishCell();
+    else if (ch === "\n") { finishCell(); rows.push(row); row=[]; }
+    else if (ch === '"' && cell === "" && !closed) quoted=true;
+    else if (closed || ch === '"') throw Error("Unexpected character around row " + (rows.length+1) + ".");
+    else cell += ch;
+  }
+  if (quoted) throw Error("A quoted field is missing its closing quote.");
+  if (cell || row.length || closed || !text.endsWith("\n")) { finishCell(); rows.push(row); }
+  if (rows.some(r => r.length !== rows[0].length)) throw Error("Rows have different column counts.");
+  return rows;
+}
+function escapeCell(value) {
+  let out = "";
+  for (const ch of value) {
+    if (ch === "\n") out += "<br>";
+    else if (ch === "&") out += "&amp;";
+    else if (ch === "<") out += "&lt;";
+    else if (ch === ">") out += "&gt;";
+    else if (/[\\|\x60*_[\]~!]/.test(ch)) out += "&#" + ch.codePointAt(0) + ";";
+    else out += ch;
+  }
+  return out;
+}
+function makeTable(rows,align) {
+  const [head,...body]=rows;
+  const markers=head.map((_,i)=>{
+    if(align==="center") return ":---:";
+    const filled=body.map(r=>r[i].trim()).filter(Boolean);
+    const numeric=filled.length && filled.every(x=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)%?$/.test(x));
+    return align==="auto" && numeric ? "---:" : ":---";
+  });
+  const line=cells=>"| "+cells.join(" | ")+" |";
+  return {markers,md:[line(head.map(escapeCell)),line(markers),...body.map(r=>line(r.map(escapeCell)))].join("\n")+"\n"};
+}
+let output="";
+function invalidate(){output="";$("output").textContent="";$("preview").replaceChildren();$("save").disabled=true;statusMessage("");}
+function convert(){
+  invalidate();
+  try{
+    const delimiter=$("delimiter").value;
+    const rows=readTable($("source").value,delimiter==="tab"?"\t":delimiter);
+    const result=makeTable(rows,$("align").value);output=result.md;
+    rows.slice(0,101).forEach((r,i)=>{
+      const tr=$("preview").insertRow();
+      r.forEach((v,j)=>{const cell=document.createElement(i===0?"th":"td");
+        cell.textContent=v;cell.style.whiteSpace="pre-line";cell.style.textAlign=result.markers[j]==="---:"?"right":result.markers[j]===":---:"?"center":"left";tr.append(cell);});
+    });
+    $("output").textContent=output;$("save").disabled=false;
+    statusMessage((rows.length-1)+" data rows · "+rows[0].length+" columns. Preview shows up to 100 data rows.");
+  }catch(e){statusMessage(e.message,true);}
+}
+function demo(){$("delimiter").value=",";$("align").value="auto";$("source").value='Topic,Minutes,Notes\nOptics,45,"Fringes, contrast"\nCode,30,"A | B\nSecond line"';convert();}
+$("source").oninput=$("delimiter").onchange=$("align").onchange=invalidate;
+$("convert").onclick=convert;$("demo").onclick=demo;$("save").onclick=()=>downloadText("table.md",output);
+demo();
+</script>
+</body>
+</html>
