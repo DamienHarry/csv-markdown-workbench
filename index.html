@@ -34,15 +34,21 @@
     td,th { border-bottom:1px solid var(--line); padding:.5rem; text-align:left; vertical-align:top; }
     footer { border-top:1px solid var(--line); padding-top:.8rem; color:var(--muted); font-size:.9rem; }
     a { color:var(--accent); }
-    
+    #fields{display:flex;gap:.35rem .8rem;flex-wrap:wrap;margin-top:.5rem}#fields label{display:flex;gap:.4rem;align-items:center;overflow-wrap:anywhere;margin:0}
+    #fields input{width:1rem;height:1rem;margin:0;accent-color:var(--accent);flex:none}#fields label{cursor:pointer;font-weight:500}
+    #preview td,#preview th{max-width:45ch;overflow-wrap:anywhere}#output{max-height:400px}
+    [hidden]{display:none!important}
   </style>
 </head>
 <body>
 <main>
 <header><h1>CSV Markdown Workbench</h1><p>Convert CSV or TSV into a GitHub Markdown table with a rendered preview and configurable column alignment.</p><p lang="zh-CN">把 CSV 或制表符分隔的数据转换成 GitHub Markdown 表格，预览并导出。</p></header>
-<section><label>Delimited text · 表格原文<textarea id="source" spellcheck="false"></textarea></label><div class="grid"><label>Delimiter · 分隔符<select id="delimiter"><option value=",">Comma · 逗号</option><option value="tab">Tab · 制表符</option><option value=";">Semicolon · 分号</option></select></label><label>Alignment · 对齐<select id="align"><option value="auto">Right-align numeric columns</option><option value="left">All left</option><option value="center">All centered</option></select></label></div><div class="actions"><button class="primary" id="convert">Convert · 转换</button><button id="demo">Load example · 示例</button><button id="save" disabled>Download .md</button></div></section>
-<section><h2>Preview · 预览</h2><div class="scroll"><table id="preview"></table></div></section><section><h2>Markdown</h2><pre id="output"></pre></section>
+<section><label>Delimited text · 表格原文<textarea id="source" spellcheck="false"></textarea></label><label>Open UTF-8 CSV or TSV · 打开文件<input type="file" id="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values"></label><div class="grid"><label>Delimiter · 分隔符<select id="delimiter"><option value="auto">Detect · 自动识别</option><option value=",">Comma · 逗号</option><option value="tab">Tab · 制表符</option><option value=";">Semicolon · 分号</option></select></label><label>Alignment · 对齐<select id="align"><option value="auto">Right-align numeric columns</option><option value="left">All left</option><option value="center">All centered</option></select></label></div><div class="actions"><button class="primary" id="convert">Convert · 转换</button><button id="demo">Load example · 示例</button><button id="clear">Clear · 清空</button><button id="copy" disabled>Copy Markdown · 复制</button><button id="save" disabled>Download .md</button></div></section>
 <p id="status" role="status" aria-live="polite"></p>
+<section id="columns" hidden><h2>Include columns · 选择要导出的列</h2><div id="fields"></div>
+<small>Excluded cells stay out of the preview and both exports. Changing the input resets selection. 修改数据或分隔符后将重新选择全部列。</small></section>
+<section><h2>Preview · 预览</h2><div class="scroll"><table id="preview"></table></div></section><section><h2>Markdown</h2><pre id="output"></pre></section>
+
 <footer>Runs locally in your browser · <a href="https://github.com/DamienHarry/csv-markdown-workbench">Source and usage</a> · MIT</footer>
 </main>
 <script>
@@ -61,11 +67,15 @@ function downloadText(name, content, type = "text/plain;charset=utf-8") {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function readTable(source, delimiter = ",") {
+  if (source.length>2000000) throw Error("Use at most two million characters.");
   const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   if (!text.trim()) throw Error("Enter a table with a header row.");
   const rows = [];
   let row = [], cell = "", quoted = false, closed = false;
-  function finishCell() { row.push(cell); cell=""; closed=false; }
+  function finishCell() {
+    if (row.length>=200 || rows.length>=50001 || (rows[0] && rows.length*rows[0].length+row.length>=250000))
+      throw Error("Use at most 200 columns, 50,000 data rows and 250,000 cells.");
+    row.push(cell); cell=""; closed=false; }
   for (let i=0; i<text.length; i++) {
     const ch = text[i];
     if (quoted) {
@@ -82,6 +92,28 @@ function readTable(source, delimiter = ",") {
   if (cell || row.length || closed || !text.endsWith("\n")) { finishCell(); rows.push(row); }
   if (rows.some(r => r.length !== rows[0].length)) throw Error("Rows have different column counts.");
   return rows;
+}
+function parseInput(source,delimiter) {
+  if (delimiter!=="auto") return {rows:readTable(source,delimiter),delimiter};
+  const matches=[];
+  let fallback;
+  for (const sep of [",","\t",";"]) {
+    try {
+      const rows=readTable(source,sep);
+      if(rows[0].length>1) matches.push({rows,delimiter:sep});
+      else if(sep===",") fallback={rows,delimiter:sep};
+    } catch(error) {
+      if(error.message.startsWith("Use at most")) throw error;
+    }
+  }
+  if(matches.length===1)return matches[0];
+  if(matches.length>1)throw Error("Several delimiters fit. Select one explicitly. 多种分隔符均可，请手动选择。");
+  if(fallback && !/[,;\t]/.test(source))return fallback;
+  throw Error("Could not infer a consistent delimiter. Pick one and check the rows. 请手动选择分隔符。");
+}
+function project(rows,columns) {
+  if(!columns.length)throw Error("Select at least one column. 请至少保留一列。");
+  return rows.map(row=>columns.map(j=>row[j]));
 }
 function escapeCell(value) {
   let out = "";
@@ -106,26 +138,66 @@ function makeTable(rows,align) {
   const line=cells=>"| "+cells.join(" | ")+" |";
   return {markers,md:[line(head.map(escapeCell)),line(markers),...body.map(r=>line(r.map(escapeCell)))].join("\n")+"\n"};
 }
-let output="";
-function invalidate(){output="";$("output").textContent="";$("preview").replaceChildren();$("save").disabled=true;statusMessage("");}
-function convert(){
-  invalidate();
-  try{
-    const delimiter=$("delimiter").value;
-    const rows=readTable($("source").value,delimiter==="tab"?"\t":delimiter);
-    const result=makeTable(rows,$("align").value);output=result.md;
+let output="", table=null, serial=0;
+function resetOutput() {
+  output="";$("output").textContent="";$("preview").replaceChildren();
+  $("save").disabled=$("copy").disabled=true;statusMessage("");
+}
+function invalidate(){
+  serial++;table=null;$("fields").replaceChildren();$("columns").hidden=true;resetOutput();
+}
+function render(){
+  resetOutput();
+  if(!table)return;
+  try {
+    const columns=Array.from($("fields").querySelectorAll("input:checked"),item=>Number(item.value));
+    const rows=project(table.rows,columns);
+    const result=makeTable(rows,$("align").value);
+    output=result.md;
     rows.slice(0,101).forEach((r,i)=>{
       const tr=$("preview").insertRow();
       r.forEach((v,j)=>{const cell=document.createElement(i===0?"th":"td");
         cell.textContent=v;cell.style.whiteSpace="pre-line";cell.style.textAlign=result.markers[j]==="---:"?"right":result.markers[j]===":---:"?"center":"left";tr.append(cell);});
     });
-    $("output").textContent=output;$("save").disabled=false;
-    statusMessage((rows.length-1)+" data rows · "+rows[0].length+" columns. Preview shows up to 100 data rows.");
+    $("output").textContent=output;$("save").disabled=$("copy").disabled=false;
+    const sep=table.delimiter==="\t"?"Tab":table.delimiter===","?"Comma":"Semicolon";
+    statusMessage(sep+" · "+(rows.length-1)+" data rows · "+columns.length+" / "+table.rows[0].length+" columns. Preview shows up to 100 data rows.");
   }catch(e){statusMessage(e.message,true);}
 }
-function demo(){$("delimiter").value=",";$("align").value="auto";$("source").value='Topic,Minutes,Notes\nOptics,45,"Fringes, contrast"\nCode,30,"A | B\nSecond line"';convert();}
-$("source").oninput=$("delimiter").onchange=$("align").onchange=invalidate;
-$("convert").onclick=convert;$("demo").onclick=demo;$("save").onclick=()=>downloadText("table.md",output);
+function convert(){
+  if (table) return render();
+  invalidate();
+  try{
+    const delimiter=$("delimiter").value;
+    table=parseInput($("source").value,delimiter==="tab"?"\t":delimiter);
+    table.rows[0].forEach((name,j)=>{
+      const label=document.createElement("label"),box=document.createElement("input");
+      box.type="checkbox";box.value=String(j);box.checked=true;box.onchange=render;
+      label.append(box,(j+1)+". "+(name||"(untitled)"));$("fields").append(label);
+    });
+    $("columns").hidden=false;render();
+  }catch(e){statusMessage(e.message,true);}
+}
+function demo(){invalidate();$("delimiter").value="auto";$("align").value="auto";$("source").value='Topic,Minutes,Notes\nOptics,45,"Fringes, contrast"\nCode,30,"A | B\nSecond line"';convert();}
+$("source").oninput=$("delimiter").onchange=invalidate;
+$("align").onchange=render;$("convert").onclick=convert;$("demo").onclick=demo;
+$("clear").onclick=()=>{invalidate();$("source").value="";$("source").focus();};
+$("save").onclick=()=>downloadText("table.md",output);
+$("copy").onclick=async()=>{
+  const current=output;
+  try {await navigator.clipboard.writeText(current);if(output===current)statusMessage("Markdown copied · 已复制");}
+  catch {if(output===current)statusMessage("Clipboard unavailable. Download the Markdown file. 请改用下载。",true);}
+};
+$("file").onchange=async e=>{
+  const file=e.target.files[0];e.target.value="";if(!file)return;
+  const request=++serial;
+  try{
+    if(file.size>2000000)throw Error();
+    const text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+    if(request!==serial)return;
+    invalidate();$("source").value=text;$("delimiter").value="auto";convert();
+  }catch{if(request===serial)statusMessage("Use a UTF-8 file under 2 MB. 请选择 2 MB 以内的 UTF-8 文本。",true);}
+};
 demo();
 </script>
 </body>

@@ -21,3 +21,13 @@ If you find an edge case, open an issue with a small, non-sensitive input, the e
 ## License
 
 [MIT](./LICENSE).
+
+## Publish only the columns you need
+
+Open a UTF-8 file or paste tabular text. **Detect** tries comma, tab and semicolon. If multiple delimiters fit, select one explicitly. Uncheck a column such as a private note. The preview, Markdown, clipboard and download are built from the remaining columns. Changing alignment preserves your selection. Replacing input or changing delimiter resets it. Always review the output for sensitive content in the remaining cells.
+
+Files are limited to 2 MB, pasted input to two million UTF-16 code units. A table fits up to 200 columns, 50,000 data rows and 250,000 cells including headers. Clipboard access depends on browser permissions. The Markdown download works offline.
+
+**按列导出**　可直接打开 UTF-8 文件或粘贴 Excel 区域。自动识别有歧义时请手动选择分隔符。取消勾选的列会从预览、复制和下载中一并去除。更换数据或分隔符后，请重新选择列。
+
+Use Node 18+ and `node --test test.cjs` to run the parser and export tests.
