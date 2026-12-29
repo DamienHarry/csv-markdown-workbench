@@ -1,206 +1,1577 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>CSV Markdown Workbench</title>
-  <style>
-    :root { --ink:#19292d; --muted:#506064; --line:#c7d1cd; --paper:#fafbf7; --accent:#6b3d68; }
-    * { box-sizing:border-box; }
-    body { margin:0; color:var(--ink); background:var(--paper); font:16px/1.55 "Inter",system-ui,sans-serif; }
-    main { width:min(100% - 2rem,920px); margin:2.7rem auto 5rem; }
-    header { border-top:5px solid var(--accent); border-bottom:1px solid var(--line); padding:1.8rem 0 1.6rem; margin-bottom:1.5rem; }
-    h1 { font-family:Georgia,"Times New Roman",serif; font-weight:500; font-size:clamp(2.5rem,7vw,4.6rem); line-height:1.04; letter-spacing:-.045em; margin:.2rem 0 .65rem; }
-    h2 { font-size:1.18rem; margin:.3rem 0 .8rem; }
-    p { margin:.45rem 0; }
-    header p,small,.hint { color:var(--muted); }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:1rem; }
-    section { border:1px solid var(--line); border-radius:.55rem; background:white; padding:clamp(.9rem,3vw,1.5rem); margin:1rem 0; }
-    label { display:block; font-weight:600; margin:.55rem 0; }
-    input,select,textarea { display:block; width:100%; border:1px solid #909d9a; border-radius:.3rem; background:white; color:var(--ink); font:inherit; padding:.55rem .65rem; margin-top:.25rem; }
-    textarea,pre,code { font: .93rem/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; }
-    textarea { min-height:9rem; resize:vertical; }
-    pre { margin:0; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
-    :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
-    .actions { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; margin:.9rem 0 .3rem; }
-    button { background:white; color:var(--ink); border:1px solid #899793; border-radius:.35rem; padding:.55rem .9rem; font:600 .94rem/1.3 inherit; font-family:inherit; font-weight:600; cursor:pointer; }
-    button.primary { background:var(--accent); color:white; border-color:var(--accent); }
-    button:disabled { opacity:.5; cursor:default; }
-    #status { min-height:1.5rem; color:var(--accent); margin:.7rem 0; font-weight:600; }
-    #status.error { color:#992f2d; }
-    .scroll { overflow:auto; }
-    table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
-    td,th { border-bottom:1px solid var(--line); padding:.5rem; text-align:left; vertical-align:top; }
-    footer { border-top:1px solid var(--line); padding-top:.8rem; color:var(--muted); font-size:.9rem; }
-    a { color:var(--accent); }
-    #fields{display:flex;gap:.35rem .8rem;flex-wrap:wrap;margin-top:.5rem}#fields label{display:flex;gap:.4rem;align-items:center;overflow-wrap:anywhere;margin:0}
-    #fields input{width:1rem;height:1rem;margin:0;accent-color:var(--accent);flex:none}#fields label{cursor:pointer;font-weight:500}
-    #preview td,#preview th{max-width:45ch;overflow-wrap:anywhere}#output{max-height:400px}
-    [hidden]{display:none!important}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Convert CSV or TSV to GitHub Markdown, filter public rows and check a generated README table without uploading either file.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-N4JNcFcfLxh3JzNA3lyZbrG7mJsi6OfAh/35f35THH8='; style-src 'sha256-1hAiAUMt5O7lmtN4CLTbFBCwQS8dmPIAR0P6pT5y0TY='; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>CSV Markdown Workbench</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='1' y='1' width='38' height='38' rx='10' fill='%23673481'/%3E%3Cpath stroke='white' stroke-width='2.1' fill='none' stroke-linecap='round' stroke-linejoin='round' d='M18 30H9V10h22v8M9 16h22M9 23h8M16 16v14m6 2 3.5 3.5L33 22'/%3E%3C/svg%3E">
+<style>
+:root {
+  --paper:#f6f5f3;--ink:#282430;--muted:#645f6e;--line:#dedce1;--accent:#673481;--accentDark:#522068;
+  --accentPale:#f3edf9;--soft:#f8f7f9;--bright:#fff;--pass:#126047;--passLight:#ecf8f2;
+  --review:#80400a;--reviewLight:#fff6e8;--red:#982f34;--redLight:#fff2f1;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,"Noto Sans CJK SC",sans-serif;background:var(--paper);color:var(--ink);font-variant-numeric:tabular-nums}
+.frame {width:min(1180px,calc(100% - 72px));margin:auto}
+header {background:var(--bright);border-bottom:1px solid var(--line)}
+.flex,.split,.brand,.nav,.choices,.line,.duo,.fieldRow,.selected,.target {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.split,.nav {justify-content:space-between;gap:12px}
+.nav {min-height:70px;padding:11px 0}
+.brand {font-size:18px;font-weight:740;letter-spacing:-.035em;gap:10px;flex-wrap:nowrap}
+.brand svg {width:37px;flex:none;color:var(--accent)}
+.local {font-size:13px;font-weight:600;color:var(--pass);margin-right:10px}
+.local:before {content:"";width:7px;height:7px;background:#17825d;border-radius:50%;display:inline-block;margin:0 7px 2px 0}
+button,input,select,textarea {font:inherit;color:inherit}
+input,select,textarea {min-width:0;max-width:100%;border:1px solid #948e9c;border-radius:8px;background:white;font-weight:400;padding:8px 10px;width:100%;line-height:1.4}
+select,input:not([type=checkbox]) {height:39px;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
+textarea {resize:vertical;display:block;font:13.5px/1.5 var(--mono);margin:5px 0 6px;tab-size:4}
+button {border-radius:9px;border:1px solid #c9c5ce;background:white;font-size:14px;line-height:1.35;font-weight:630;padding:10px 14px;cursor:pointer;min-height:38px;min-width:36px}
+button:disabled,input:disabled,select:disabled {color:#827f87;background:#f4f3f5;border-color:#dedce1;cursor:default}
+button:hover:enabled {border-color:var(--accent);color:var(--accent);background:#f8f2fb}
+button.primary {background:var(--accent);color:white;border-color:var(--accent)}
+button.primary:hover:enabled {background:var(--accentDark);color:white}
+button.primary:disabled {background:#eeeaf2;border-color:#e2dbe6;color:#75687e}
+button.plain,button.quiet {background:transparent;color:var(--accent);border-color:transparent}
+button.quiet,button.compact {padding:7px 11px;min-height:35px;font-size:13px}
+button.quiet {background:var(--accentPale)}
+button.plain {padding-inline:9px}
+:focus-visible {outline:3px solid #066dbe;outline-offset:3px}
+:disabled {pointer-events:none}
+h1,h2,h3,strong,p {margin:0}
+h1 {font-size:clamp(29px,3.4vw,39px);line-height:1.18;letter-spacing:-.043em;font-weight:730}
+h2 {font-size:19px;letter-spacing:-.024em;line-height:1.36;display:flex;align-items:center;gap:9px}
+h3 {font-size:15px;line-height:1.4;font-weight:680}
+:lang(zh) h1,:lang(zh) h2 {letter-spacing:0}
+p {color:var(--muted);overflow-wrap:anywhere}
+.lead {margin:30px 0 23px}
+.lead p {margin-top:7px}
+.step {font-size:13px;display:grid;place-items:center;min-width:25px;height:25px;background:var(--accentPale);border-radius:7px;color:var(--accent);line-height:1}
+.try {display:flex;align-items:center;justify-content:space-between;gap:13px 22px;margin-bottom:18px;padding:10px 12px 10px 16px;border-radius:13px;background:#ece9f0;flex-wrap:wrap}
+.try strong {font-size:14px;font-weight:540;color:#51495d}
+.chip,.count,#statusTag {display:inline-flex;border-radius:6px;padding:4px 8px;line-height:1.45;font-size:12px;font-weight:680;letter-spacing:.015em}
+.chip {background:#e2d7ee;color:#60307d}
+.choices {border-radius:10px;background:#eeedf0;padding:4px;gap:1px}
+.try .choices {background:#e1dce7}
+.choices button {background:transparent;border:1px solid transparent;color:#514959;border-radius:7px;padding:7px 12px;min-height:33px;line-height:1.32;font-size:13px}
+.choices button[aria-pressed=true] {color:var(--accentDark);background:#fff;box-shadow:0 1px 3px #281c3524}
+.work {display:grid;align-items:start;grid-template-columns:minmax(320px, .76fr) minmax(0,1.3fr);gap:19px}
+.card {background:var(--bright);padding:21px 23px;border-radius:16px;border:1px solid var(--line);box-shadow:0 2px 6px #27133104;min-width:0}
+.right {display:grid;gap:18px;min-width:0}
+#notice {background:var(--redLight);border-radius:11px;border:1px solid #e6b9b8;color:var(--red);padding:11px 15px;font-size:14px;font-weight:570;margin-bottom:15px}
+#status,.small,#hold,.overview,#bytes,#docStatus {font-size:13px;color:var(--muted)}
+#status {margin-top:10px}
+details {margin-top:12px}
+summary {cursor:pointer;color:var(--accent);font-weight:625;padding:5px 0;font-size:14px}
+#raw label {margin-top:6px}
+.line {align-items:flex-end;margin-top:11px;gap:10px}
+.line button {height:39px}
+.fill {flex:1 1 120px;min-width:0}
+label {display:block;color:#585260;font-weight:590;font-size:13px;min-width:0}
+label > span {display:block;margin-bottom:5px}
+input,textarea,select {color:var(--ink)}
+.divider,.rowFilter,.rules {border-top:1px solid var(--line);padding-top:15px;margin-top:16px}
+.count {font-size:13px;padding:3px 8px;background:var(--soft);color:#57515f}
+#fields {display:grid;gap:2px;margin-top:8px;max-height:278px;overflow:auto;padding:3px}
+.fieldRow {gap:5px;padding:3px 6px 3px 9px;border-radius:8px;flex-wrap:nowrap;min-height:36px}
+.fieldRow.isOn {background:#f7f3fa}
+.fieldRow label {display:flex;align-items:center;gap:9px;flex:auto;min-width:0;font-weight:500;font-size:14px;cursor:pointer;color:var(--muted)}
+.fieldRow.isOn label {font-weight:600;color:var(--ink)}
+.fieldRow input {width:16px;height:16px;accent-color:var(--accent);flex:none;margin:0;cursor:pointer}
+.fieldRow label > span {margin:0;overflow-wrap:anywhere;max-height:68px;overflow:auto}
+.order {flex:none;text-align:right;color:#65497b;min-width:24px;font-size:13px;font-weight:670}
+.fieldRow button {font-size:17px;line-height:1;min-width:30px;min-height:30px;padding:3px 6px;background:transparent;border-color:transparent;color:var(--accent)}
+.fieldRow button:disabled {color:#b3abba}
+.duo {margin-top:11px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:10px}
+.rules .split {margin-top:12px}
+.rules .split:has(>button[hidden]) {justify-content:flex-end}
+#hold.active {color:#4a3961}
+.overview {margin-top:18px;margin-bottom:11px;gap:4px 9px}
+.overview strong {font-size:14px;color:var(--ink);font-weight:610}
+#empty {margin-top:15px;border-radius:11px;border:1px dashed #b9b3bd;text-align:center;padding:38px 18px;color:var(--muted)}
+#empty button {display:block;margin:16px auto 0}
+.tableWrap {overflow:auto;border:1px solid var(--line);border-radius:11px;max-height:425px}
+table {border-collapse:separate;border-spacing:0;background:white;width:100%;font-size:15px}
+th,td {padding:12px 16px;text-align:left;vertical-align:middle;min-width:5.4em;max-width:44ch;border-bottom:1px solid #e7e4e9;white-space:pre-line;overflow-wrap:anywhere}
+th {position:sticky;top:0;background:var(--soft);font-size:13px;color:#51485e;z-index:1;text-transform:none}
+td.rightAlign,th.rightAlign {text-align:right}
+td.centerAlign,th.centerAlign {text-align:center}
+tr:last-child td {border-bottom:0}
+td.hot {background:#fff3d4;color:#713408;font-weight:720}
+td.hot:before {content:"";display:inline-block;width:6px;height:6px;background:#be6414;border-radius:50%;vertical-align:middle;margin-right:8px}
+code,pre {font:13.4px/1.56 var(--mono);overflow-wrap:anywhere;white-space:pre-wrap}
+pre {margin:0;padding:16px 18px;background:#f7f6f8;border-radius:10px;border:1px solid var(--line);color:#473650;max-height:425px;overflow:auto}
+#trim {margin-top:9px}
+.resultBottom {margin-top:16px}
+#copied:not(:empty) {display:block;margin-top:10px;color:var(--pass);font-size:13px}
+.target {margin-top:17px;align-items:end;gap:8px 17px}
+.target label {width:174px;max-width:100%}
+.target > div {display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;flex:1;min-width:150px;gap:3px 12px}
+#docStatus {overflow-wrap:anywhere}
+#dropDoc {min-height:33px;font-size:13px;padding-inline:6px}
+#verdict {margin-top:15px;border:1px solid var(--line);border-radius:11px;padding:16px 17px;background:var(--soft)}
+#decision {font-size:19px;font-weight:680;letter-spacing:-.02em}
+#statusTag {background:#fff;color:var(--muted)}
+#verdict[data-state="current"],#verdict[data-state="empty"] {background:var(--passLight);border-color:#c2e2d2;color:var(--pass)}
+#verdict[data-state="stale"] {background:var(--reviewLight);border-color:#ebcfa2;color:var(--review)}
+#verdict[data-state="conflict"],#verdict[data-state="invalid"],#verdict[data-state="missing"] {background:var(--redLight);border-color:#e7baba;color:var(--red)}
+#verdict:not([data-state="none"]) #statusTag {color:inherit}
+#detail {font-size:14px;color:#514c54;max-width:72ch;margin-top:7px}
+#which {display:flex;align-items:center;gap:7px 14px;flex-wrap:wrap;margin-top:12px;color:#663405;font-size:14px}
+#which code {font-size:14px;font-weight:670;background:white;padding:4px 8px;border-radius:6px}
+.actions {margin-top:16px}
+.explain {border-top:1px solid var(--line);padding-top:8px;margin-top:17px}
+.explain p {font-size:13.5px;margin:9px 0 7px}
+#markers {display:block;overflow-wrap:anywhere}
+.shortcut {display:none}
+#inputs:focus,#previewPane:focus {outline-offset:2px}
+footer {border-top:1px solid var(--line);padding:17px 0 28px;margin-top:22px;font-size:13px}
+footer a {color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+footer p {max-width:82%;flex:1 1 400px}
+body.drag #inputs,body.drag #documentPane {outline:3px dashed #874cac;outline-offset:3px}
+@media(max-width:1110px) {
+  .frame {width:calc(100% - 40px)}
+  .card {padding:18px}
+  .try {align-items:flex-start}
+  .try > .flex {flex-basis:100%}
+  .work {grid-template-columns:minmax(320px,.85fr) minmax(0,1.24fr);gap:15px}
+  .choices button {padding:7px 9px}
+  h2 {font-size:17px}
+  .actions button {padding:9px 10px}
+}
+@media(max-width:850px) {
+  .frame {width:min(700px,calc(100% - 32px))}
+  .lead {margin-top:23px;gap:16px}
+  .work {display:flex;flex-direction:column;align-items:stretch}
+  .work .right {gap:15px}
+  .local {display:none}
+  .try {padding:12px}
+  #presets {width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .tableWrap {max-height:360px}
+  .shortcut {display:block;color:var(--accent);background:transparent;border:0;text-decoration:underline;text-underline-offset:3px;padding-inline:3px}
+  #jumpInputs {margin:0 0 8px}
+  #jumpPreview {margin-top:9px}
+  .step {display:none}
+  footer p {max-width:100%}
+}
+@media(max-width:560px) {
+  .frame {width:calc(100% - 24px)}
+  .brand {font-size:15px;gap:6px;letter-spacing:-.035em}
+  .brand svg {width:28px}
+  .nav {min-height:54px;gap:7px}
+  .navTools {gap:3px}
+  .navTools button {font-size:12px;padding:5px 7px;min-height:33px}
+  .lead {margin:20px 0 16px}
+  .lead h1 {font-size:26px}
+  .lead p {font-size:14px;line-height:1.55}
+  .lead button {font-size:13px}
+  .try {margin-bottom:12px}
+  .work,.work .right {gap:12px}
+  .card {padding:15px 14px;border-radius:13px}
+  .card .split {gap:7px}
+  th,td {padding:10px;font-size:14px;min-width:4.45em}
+  th {font-size:12px}
+  .choices button {font-size:12.5px;padding:7px 8px}
+  .overview strong {font-size:13.5px}
+  .overview,#bytes,#excluded,#status,#docStatus {font-size:12px}
+  .resultBottom .flex {gap:6px}
+  button,.resultBottom button {padding:9px 11px;font-size:13px}
+  #decision {font-size:17px}
+  #verdict {padding:12px}
+  #fields {max-height:235px}
+  .target {align-items:center}
+  .target label {width:min(42%,155px)}
+  .target > div {min-width:110px;gap:0}
+  .target > div button {padding:4px}
+  .actions {gap:5px}
+  #dropDoc {min-height:28px}
+  .actions .primary {width:100%}
+  select,input:not([type=checkbox]),textarea {font-size:16px}
+}
+@media(max-width:395px) {
+  .brand span {max-width:112px;line-height:1.12}
+  .brand svg {width:31px}
+  .frame {width:calc(100% - 18px)}
+  .lead .flex {gap:4px}
+  .lead button {padding-inline:8px}
+  h2 {font-size:16px}
+  .stateHeading h3 {flex:1 1 120px}
+  button.quiet {padding:7px 8px}
+  .card {padding:13px 11px}
+  .tableWrap td,.tableWrap th {min-width:3.9em;padding:9px 7px}
+  .fieldRow {gap:3px}
+  .duo {gap:8px}
+  .rules .split {gap:4px}
+  #statusTag {font-size:11.5px}
+}
+@media(forced-colors:active) {
+  td.hot {outline:2px solid Highlight;outline-offset:-3px}
+  button[aria-pressed=true] {outline:2px solid Highlight}
+}
+</style>
 </head>
 <body>
-<main>
-<header><h1>CSV Markdown Workbench</h1><p>Convert CSV or TSV into a GitHub Markdown table with a rendered preview and configurable column alignment.</p><p lang="zh-CN">把 CSV 或制表符分隔的数据转换成 GitHub Markdown 表格，预览并导出。</p></header>
-<section><label>Delimited text · 表格原文<textarea id="source" spellcheck="false"></textarea></label><label>Open UTF-8 CSV or TSV · 打开文件<input type="file" id="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values"></label><div class="grid"><label>Delimiter · 分隔符<select id="delimiter"><option value="auto">Detect · 自动识别</option><option value=",">Comma · 逗号</option><option value="tab">Tab · 制表符</option><option value=";">Semicolon · 分号</option></select></label><label>Alignment · 对齐<select id="align"><option value="auto">Right-align numeric columns</option><option value="left">All left</option><option value="center">All centered</option></select></label></div><div class="actions"><button class="primary" id="convert">Convert · 转换</button><button id="demo">Load example · 示例</button><button id="clear">Clear · 清空</button><button id="copy" disabled>Copy Markdown · 复制</button><button id="save" disabled>Download .md</button></div></section>
-<p id="status" role="status" aria-live="polite"></p>
-<section id="columns" hidden><h2>Include columns · 选择要导出的列</h2><div id="fields"></div>
-<small>Excluded cells stay out of the preview and both exports. Changing the input resets selection. 修改数据或分隔符后将重新选择全部列。</small></section>
-<section><h2>Preview · 预览</h2><div class="scroll"><table id="preview"></table></div></section><section><h2>Markdown</h2><pre id="output"></pre></section>
+<header>
+  <div class="frame nav">
+    <div class="brand"><svg aria-hidden="true" viewBox="0 0 40 40"><rect x="1" y="1" width="38" height="38" rx="10" fill="currentColor"/>
+      <g stroke="white" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18 30H9V10h22v8M9 16h22M9 23h8M16 16v14"/><path d="m22 26 3.5 3.5L33 22" stroke-width="2.6"/></g>
+    </svg><span>CSV Markdown Workbench</span></div>
+    <div class="flex navTools"><span class="local" data-l="local"></span>
+      <button type="button" id="lang" class="plain">中文</button>
+      <button type="button" id="offline" class="compact" data-l="offline"></button>
+    </div>
+  </div>
+</header>
+<main class="frame">
+  <section class="lead split">
+    <div><h1 data-l="headline"></h1><p data-l="intro"></p></div>
+    <div class="flex">
+      <button id="demo" class="plain" data-l="demo"></button>
+      <button id="clear" data-l="clear"></button>
+      <button id="open" class="primary" data-l="open"></button>
+      <input id="file" hidden type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values">
+    </div>
+  </section>
 
-<footer>Runs locally in your browser · <a href="https://github.com/DamienHarry/csv-markdown-workbench">Source and usage</a> · MIT</footer>
+  <section class="try" id="cases">
+    <div class="flex"><span class="chip" data-l="example"></span><strong id="story"></strong></div>
+    <div class="choices" id="presets" role="group" data-aria="cases">
+      <button id="sampleChange" data-scenario="change" data-l="sampleChange"></button>
+      <button id="samplePrivate" data-scenario="private" data-l="samplePrivate"></button>
+      <button id="sampleManual" data-scenario="manual" data-l="sampleManual"></button>
+      <button id="sampleMissing" data-scenario="missing" data-l="sampleMissing"></button>
+    </div>
+  </section>
+  <p id="notice" role="alert" hidden></p>
+
+  <button class="shortcut" id="jumpInputs" data-l="jumpInputs"></button>
+  <div id="work" class="work">
+    <section id="inputs" class="card" tabindex="-1">
+      <div class="split">
+        <h2><span class="step">1</span><span data-l="source"></span></h2>
+        <button class="quiet" id="loadRules" data-l="loadRules"></button>
+        <input type="file" id="ruleFile" hidden accept=".json,application/json">
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <details id="raw">
+        <summary data-l="edit"></summary>
+        <label for="source" data-l="raw"></label>
+        <textarea id="source" spellcheck="false" autocomplete="off" autocapitalize="off" rows="6"></textarea>
+        <p class="small" data-l="limit"></p>
+      </details>
+      <div class="line">
+        <label class="fill"><span data-l="separator"></span>
+          <select id="delimiter">
+            <option value="auto" data-l="auto"></option>
+            <option value="," data-l="comma"></option>
+            <option value="tab" data-l="tab"></option>
+            <option value=";" data-l="semicolon"></option>
+          </select>
+        </label>
+        <button id="convert" data-l="convert"></button>
+      </div>
+      <div id="columns" hidden>
+        <div class="divider split">
+          <h3 data-l="fields"></h3><span id="fieldCount" class="count"></span>
+        </div>
+        <div id="fields" role="group" data-aria="fields"></div>
+        <div class="rowFilter">
+          <div class="split">
+            <h3 data-l="filter"></h3><span id="rowCount" class="count"></span>
+          </div>
+          <div class="duo">
+            <label><span data-l="field"></span><select id="where"></select></label>
+            <label><span data-l="equals"></span><input type="text" spellcheck="false" id="equals" maxlength="1024" autocomplete="off" autocapitalize="off"></label>
+          </div>
+          <div class="duo">
+            <label><span data-l="sort"></span><select id="sort"></select></label>
+            <label><span data-l="align"></span><select id="align"><option value="auto" data-l="alignAuto"></option><option value="left" data-l="alignLeft"></option><option value="center" data-l="alignCenter"></option></select></label>
+          </div>
+        </div>
+      </div>
+      <div class="rules">
+        <p id="hold"></p>
+        <div class="split">
+          <button class="quiet" id="release" data-l="release" hidden></button>
+          <button id="saveRules" data-l="saveRules" disabled></button>
+        </div>
+      </div>
+      <button class="shortcut" id="jumpPreview" data-l="jumpPreview"></button>
+    </section>
+
+    <div class="right">
+      <section class="card publishBox" id="previewPane" tabindex="-1">
+        <div class="split">
+          <h2><span class="step">2</span><span data-l="published"></span></h2>
+          <div id="display" role="group" class="choices" data-aria="view">
+            <button id="showPreview" aria-pressed="true" data-l="preview"></button>
+            <button id="showCode" aria-pressed="false">Markdown</button>
+          </div>
+        </div>
+        <div id="empty"><span data-l="empty"></span><button id="paste" data-l="paste"></button></div>
+        <div id="results" hidden>
+          <div class="split overview"><strong id="scope"></strong><span id="excluded"></span></div>
+          <div class="tableWrap" id="rendered" tabindex="0" role="region" data-aria="published">
+            <table id="preview"></table>
+          </div>
+          <pre id="output" tabindex="0" role="region" aria-label="Markdown" hidden></pre>
+          <p class="small" id="trim" hidden></p>
+        </div>
+        <div class="split resultBottom">
+          <span id="bytes"></span>
+          <div class="flex">
+            <button id="copy" data-l="copy" disabled></button>
+            <button id="save" data-l="save" disabled></button>
+          </div>
+        </div>
+        <span id="copied" role="status"></span>
+      </section>
+      <section class="card" id="documentPane">
+        <div class="split">
+          <h2><span class="step">3</span><span data-l="sync"></span></h2>
+          <button class="quiet" id="openDoc" data-l="openDoc"></button>
+          <input type="file" id="docFile" hidden accept=".md,.markdown,.txt,text/markdown">
+        </div>
+        <div class="target">
+          <label><span data-l="id"></span><input id="tableId" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="48" value="public"></label>
+          <div><span id="docStatus"></span><button id="dropDoc" class="plain" data-l="dropDoc" hidden></button></div>
+        </div>
+        <div id="verdict" data-state="none" role="status">
+          <div class="split stateHeading"><h3 id="decision"></h3><span id="statusTag"></span></div>
+          <p id="detail"></p>
+          <div id="which" hidden></div>
+        </div>
+        <div class="flex actions">
+          <button class="primary" id="saveDoc" data-l="saveDoc" disabled></button>
+          <button id="saveBlock" data-l="saveBlock" disabled></button>
+          <button id="saveCounts" class="plain" data-l="counts" disabled></button>
+        </div>
+        <details class="explain" id="guide">
+          <summary data-l="help"></summary>
+          <p data-l="guide"></p><p data-l="guard"></p>
+          <code id="markers"></code>
+          <p data-l="command"></p>
+          <pre tabindex="0" role="region" data-aria="command">node table.cjs data.csv --rules rules.json --document README.md --check</pre>
+          <p data-l="exit"></p>
+        </details>
+      </section>
+    </div>
+  </div>
+  <footer class="split">
+    <p data-l="review"></p>
+    <a href="https://github.com/DamienHarry/csv-markdown-workbench" target="_blank" rel="noopener noreferrer" data-l="sourceLink"></a>
+  </footer>
 </main>
 <script>
+/*
+MIT License
+
+Copyright (c) 2026 DamienHarry
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+*/
+(() => {
 "use strict";
-const $ = id => document.getElementById(id);
-function statusMessage(message, error = false) {
-  $("status").textContent = message;
-  $("status").classList.toggle("error", error);
-}
-function downloadText(name, content, type = "text/plain;charset=utf-8") {
-  const url = URL.createObjectURL(new Blob([content], {type}));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-function readTable(source, delimiter = ",") {
-  if (source.length>2000000) throw Error("Use at most two million characters.");
-  const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-  if (!text.trim()) throw Error("Enter a table with a header row.");
-  const rows = [];
-  let row = [], cell = "", quoted = false, closed = false;
-  function finishCell() {
-    if (row.length>=200 || rows.length>=50001 || (rows[0] && rows.length*rows[0].length+row.length>=250000))
-      throw Error("Use at most 200 columns, 50,000 data rows and 250,000 cells.");
-    row.push(cell); cell=""; closed=false; }
-  for (let i=0; i<text.length; i++) {
-    const ch = text[i];
-    if (quoted) {
-      if (ch === '"' && text[i+1] === '"') { cell += '"'; i++; }
-      else if (ch === '"') { quoted=false; closed=true; }
-      else cell += ch;
-    } else if (ch === delimiter) finishCell();
-    else if (ch === "\n") { finishCell(); rows.push(row); row=[]; }
-    else if (ch === '"' && cell === "" && !closed) quoted=true;
-    else if (closed || ch === '"') throw Error("Unexpected character around row " + (rows.length+1) + ".");
-    else cell += ch;
-  }
-  if (quoted) throw Error("A quoted field is missing its closing quote.");
-  if (cell || row.length || closed || !text.endsWith("\n")) { finishCell(); rows.push(row); }
-  if (rows.some(r => r.length !== rows[0].length)) throw Error("Rows have different column counts.");
-  return rows;
-}
-function parseInput(source,delimiter) {
-  if (delimiter!=="auto") return {rows:readTable(source,delimiter),delimiter};
-  const matches=[];
-  let fallback;
-  for (const sep of [",","\t",";"]) {
-    try {
-      const rows=readTable(source,sep);
-      if(rows[0].length>1) matches.push({rows,delimiter:sep});
-      else if(sep===",") fallback={rows,delimiter:sep};
-    } catch(error) {
-      if(error.message.startsWith("Use at most")) throw error;
+/* CSV Markdown Workbench. Source and outputs stay in the current process. MIT. */
+"use strict";
+const Table = (() => {
+  const limits = Object.freeze({
+    bytes: 2_000_000, chars: 2_000_000, columns: 200, rows: 50_000, cells: 250_000,
+    rules: 128 * 1024, document: 8 * 1024 * 1024, lines: 120_000, output: 8 * 1024 * 1024
+  });
+  const separators = Object.freeze({comma: ",", tab: "\t", semicolon: ";"});
+  const messages = {
+    empty: ["Enter a table with a header row.", "请输入带表头的数据。"],
+    data: ["Use UTF-8 text without embedded controls or broken characters.", "请使用有效 UTF-8 文本，并移除控制字符和残缺字符。"],
+    limits: ["Use at most 2 MB, 200 columns, 50,000 data rows and 250,000 cells.", "文件最多 2 MB、200 列、50,000 行数据，含表头最多 250,000 个单元格。"],
+    output: ["The rendered result exceeds 8 MiB. Include fewer cells.", "渲染结果超过 8 MiB，请减少输出内容。"],
+    quote: ["Unexpected character near a quote.", "引号附近有意外字符。"],
+    unclosed: ["A quoted field is missing its closing quote.", "字段缺少结束引号。"],
+    width: ["Rows have different column counts.", "各行列数不一致。"],
+    delimiter: ["Select comma, tab or semicolon.", "请选择逗号、制表符或分号。"],
+    ambiguous: ["Several delimiters fit. Select one explicitly.", "多种分隔符均可，请手动选择。"],
+    infer: ["Could not infer a consistent delimiter. Choose one and check row lengths.", "无法确定分隔符，请手动选择后检查行宽。"],
+    select: ["Select at least one column.", "请至少保留一列。"],
+    headers: ["Rules need distinct, nonblank headers without surrounding spaces or line breaks.", "规则要求表头非空且唯一，不能有首尾空格或换行。"],
+    missing: ["A required column is missing. Check the headers or release the rules.", "缺少规则要求的列。请核对表头，或解除规则后重新选择。"],
+    id: ["Use a letter followed by up to 47 letters, digits, underscores or single hyphens.", "标识须以英文字母开头，最多 48 位，可含字母、数字、下划线和单个连字符。"],
+    rule: ["Check the csv-table/1 rules, including column order, filter and sort key.", "请检查 csv-table/1 的列顺序、筛选条件和排序键。"],
+    ruleSize: ["The rules file exceeds 128 KiB.", "规则文件超过 128 KiB。"],
+    filter: ["Enter the exact value to include, or choose All rows.", "请输入完整筛选值，或改选「全部行」。"],
+    noRows: ["No rows match. Check the exact filter value before replacing a table.", "没有符合条件的行。请核对筛选值，避免用空表替换原表。"],
+    keys: ["The sort column needs a distinct nonblank value on each included row.", "用于排序的公开列必须在每个入选行都有值且不重复。"],
+    document: ["Use a UTF-8 Markdown file up to 8 MiB and 120,000 lines, with LF or CRLF endings.", "文档须为 UTF-8 Markdown，最多 8 MiB、120,000 行，换行使用 LF 或 CRLF。"],
+    markers: ["Use one balanced pair of top-level markers per table, with blank lines around the block.", "每张表须使用独立成行、成对且唯一的顶层标记，区块前后留空行。"],
+    digest: ["A local SHA-256 implementation is required for document checks.", "核对文档需要本地 SHA-256 支持。"]
+  };
+  class TableError extends Error {
+    constructor(code, record = 0) {
+      super(messages[code][0] + (record ? " Record " + record + "." : ""));
+      this.code = code;
+      this.record = record;
+    }
+    format(zh = false) {
+      return messages[this.code][+zh] + (this.record ? (zh ? " 第 " + this.record + " 条记录。" : " Record " + this.record + ".") : "");
     }
   }
-  if(matches.length===1)return matches[0];
-  if(matches.length>1)throw Error("Several delimiters fit. Select one explicitly. 多种分隔符均可，请手动选择。");
-  if(fallback && !/[,;\t]/.test(source))return fallback;
-  throw Error("Could not infer a consistent delimiter. Pick one and check the rows. 请手动选择分隔符。");
-}
-function project(rows,columns) {
-  if(!columns.length)throw Error("Select at least one column. 请至少保留一列。");
-  return rows.map(row=>columns.map(j=>row[j]));
-}
-function escapeCell(value) {
-  let out = "";
-  for (const ch of value) {
-    if (ch === "\n") out += "<br>";
-    else if (ch === "&") out += "&amp;";
-    else if (ch === "<") out += "&lt;";
-    else if (ch === ">") out += "&gt;";
-    else if (/[\\|\x60*_[\]~!]/.test(ch)) out += "&#" + ch.codePointAt(0) + ";";
-    else out += ch;
+  function check(value, code, record) {
+    if (!value) throw new TableError(code, record);
   }
-  return out;
-}
-function makeTable(rows,align) {
-  const [head,...body]=rows;
-  const markers=head.map((_,i)=>{
-    if(align==="center") return ":---:";
-    const filled=body.map(r=>r[i].trim()).filter(Boolean);
-    const numeric=filled.length && filled.every(x=>/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)%?$/.test(x));
-    return align==="auto" && numeric ? "---:" : ":---";
+  const encoder = new TextEncoder();
+  const byteLength = text => encoder.encode(text).length;
+  const valid = s => typeof s === "string" && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ud800-\udfff]/u.test(s);
+  const own = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
+  const plain = obj => obj !== null && typeof obj === "object" && !Array.isArray(obj);
+  const cleanHead = name => valid(name) && name.length && name === name.trim() && !/[\r\n\t]/.test(name);
+  const namePattern = /^(?!.*--)[A-Za-z][A-Za-z0-9_-]{0,47}$/;
+
+  function decode(bytes, type = "table") {
+    const [max, code] = type === "rules" ? [limits.rules, "ruleSize"] :
+      type === "document" ? [limits.document, "document"] : [limits.bytes, "limits"];
+    check(bytes.byteLength <= max, code);
+    try {
+      return new TextDecoder("utf-8", {fatal: true, ignoreBOM: true}).decode(bytes);
+    } catch {
+      throw new TableError("data");
+    }
+  }
+
+  // Unlike a split on newline, this keeps commas, quotes and physical newlines
+  // inside a quoted field. Error locations use 1-based logical records.
+  function readTable(source, delimiter = ",") {
+    check(typeof source === "string" && source.length <= limits.chars, "limits");
+    check(valid(source), "data");
+    check(Object.values(separators).includes(delimiter), "delimiter");
+    const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+    check(text.trim(), "empty");
+    const rows = [];
+    let row = [], i = 0, count = 0;
+    // Slice runs of text once. Avoid building a rope with one allocation per
+    // character on long pasted fields, including fields of several megabytes.
+    while (true) {
+      check(row.length < limits.columns && rows.length <= limits.rows && ++count <= limits.cells, "limits");
+      let cell;
+      if (text[i] === '"') {
+        const start = ++i;
+        let doubled = false;
+        while (true) {
+          const end = text.indexOf('"', i);
+          check(end !== -1, "unclosed", rows.length + 1);
+          i = end + 1;
+          if (text[i] === '"') {doubled = true; i++; continue;}
+          cell = text.slice(start, end);
+          if (doubled) cell = cell.replaceAll('""', '"');
+          break;
+        }
+        check(i === text.length || text[i] === delimiter || text[i] === "\n", "quote", rows.length + 1);
+      } else {
+        const start = i;
+        while (i < text.length && text[i] !== delimiter && text[i] !== "\n") {
+          check(text[i] !== '"', "quote", rows.length + 1);
+          i++;
+        }
+        cell = text.slice(start, i);
+      }
+      row.push(cell);
+      if (text[i] === delimiter) {i++; continue;}
+      check(!rows.length || row.length === rows[0].length, "width", rows.length + 1);
+      rows.push(row);
+      if (++i >= text.length) break;
+      row = [];
+    }
+    return rows;
+  }
+
+  function parseInput(source, delimiter = "auto") {
+    if (delimiter !== "auto") return {rows: readTable(source, delimiter), delimiter};
+    const matches = [];
+    let fallback, exceeded = false;
+    for (const sep of Object.values(separators)) {
+      try {
+        const rows = readTable(source, sep);
+        if (rows[0].length > 1) matches.push({rows, delimiter: sep});
+        else if (sep === ",") fallback = {rows, delimiter: sep};
+      } catch (error) {
+        if (!(error instanceof TableError)) throw error;
+        if (error.code === "empty" || error.code === "data") throw error;
+        if (error.code === "limits") exceeded = true;
+      }
+    }
+    check(matches.length <= 1, "ambiguous");
+    if (matches.length) return matches[0];
+    if (fallback && !/[,;\t]/.test(source)) return fallback;
+    throw new TableError(exceeded ? "limits" : "infer");
+  }
+
+  function project(rows, columns) {
+    check(columns.length && columns.every(j => Number.isInteger(j) && j >= 0 && j < rows[0].length), "select");
+    return rows.map(row => columns.map(j => row[j]));
+  }
+
+  // Data is never treated as inline Markdown. The fixed span keeps cmark-gfm
+  // and remark from autolinking decoded email or URL tokens. Literal angle
+  // brackets supplied by the user are always escaped. No input creates tags.
+  function escapeCell(value) {
+    let left = 0, right = value.length;
+    while (value[left] === " ") left++;
+    while (right > left && value[right - 1] === " ") right--;
+    const token = /[\n\t&<>@\\|\x60*_[\]~!$]|:(?=\/\/)|www\./gi;
+    const replace = s => {
+      if (s === "\n") return "<br>";
+      if (s === "&") return "&amp;";
+      if (s === "<") return "&lt;";
+      if (s === ">") return "&gt;";
+      if (s === "@") return "<span>@</span>";
+      if (s === ":") return "<span>:</span>";
+      if (s.length > 1) return s.slice(0, 3) + "<span>.</span>";
+      return "&#" + s.codePointAt(0) + ";";
+    };
+    if (value.length <= 16384)
+      return "&#32;".repeat(left) + value.slice(left, right).replace(token, replace) + "&#32;".repeat(value.length - right);
+    // Bound transient allocations for a large cell with many escaped tokens.
+    let size = byteLength(value) + (left + value.length - right) * 4;
+    check(size <= limits.output, "output");
+    const parts = ["&#32;".repeat(left)];
+    let previous = left;
+    const chunk = [];
+    token.lastIndex = left;
+    for (const match of value.matchAll(token)) {
+      const replacement = replace(match[0]);
+      size += replacement.length - match[0].length;
+      check(size <= limits.output, "output");
+      if (match.index !== previous) chunk.push(value.slice(previous, match.index));
+      chunk.push(replacement);
+      previous = match.index + match[0].length;
+      if (chunk.length >= 2048) {parts.push(chunk.join("")); chunk.length = 0;}
+    }
+    parts.push(chunk.join(""), value.slice(previous, right), "&#32;".repeat(value.length - right));
+    return parts.join("");
+  }
+
+  function makeTable(rows, align = "auto") {
+    check(["left", "auto", "center"].includes(align), "rule");
+    const [head, ...body] = rows;
+    const number = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)%?$/;
+    const markers = head.map((_, i) => {
+      if (align === "center") return ":---:";
+      let seen = false;
+      if (align === "auto") {
+        for (const row of body) {
+          const cell = row[i].trim();
+          if (!cell) continue;
+          if (!number.test(cell)) return ":---";
+          seen = true;
+        }
+      }
+      return seen ? "---:" : ":---";
+    });
+    let total = 0;
+    const line = items => {
+      const value = "| " + items.join(" | ") + " |\n";
+      total += byteLength(value);
+      check(total <= limits.output, "output");
+      return value;
+    };
+    const lines = [line(head.map(escapeCell)), line(markers)];
+    for (const row of body) lines.push(line(row.map(escapeCell)));
+    return {markers, md: lines.join(""), bytes: total};
+  }
+
+  const exactly = (value, names) => plain(value) &&
+    Object.keys(value).length === names.length && names.every(key => own(value, key));
+  function checkRules(rule) {
+    check(exactly(rule, ["format", "id", "delimiter", "align", "columns", "filter", "key"]) &&
+      rule.format === "csv-table/1", "rule");
+    const {id, delimiter, align, columns, filter, key} = rule;
+    check(typeof id === "string" && namePattern.test(id), "id");
+    check(typeof delimiter === "string" && own(separators, delimiter) && ["left", "auto", "center"].includes(align), "rule");
+    check(Array.isArray(columns) && columns.length > 0 && columns.length <= limits.columns &&
+      columns.every(cleanHead) && columns.length === new Set(columns).size, "rule");
+    check(filter === null || (exactly(filter, ["column", "equals"]) && cleanHead(filter.column) &&
+      valid(filter.equals) && filter.equals.length <= 1024 && filter.equals.trim().length &&
+      !/[\r\n]/.test(filter.equals)), "rule");
+    check(key === null || columns.includes(key), "rule");
+    check(byteLength(JSON.stringify(rule, null, 2) + "\n") <= limits.rules, "ruleSize");
+    return rule;
+  }
+
+  // Parse syntax with JSON.parse, but never let two spellings of a key
+  // silently change a public allowlist. Valid rules have only two objects.
+  function readRules(raw) {
+    check(typeof raw === "string" && raw.length <= limits.rules && byteLength(raw) <= limits.rules, "ruleSize");
+    const text = raw.replace(/^\uFEFF/, "");
+    let obj;
+    try { obj = JSON.parse(text); }
+    catch { throw new TableError("rule"); }
+    checkRules(obj);
+    let count = 0;
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === '"') {
+        while (++i < text.length && text[i] !== '"') {
+          if (text[i] === "\\") i++;
+        }
+      } else if (text[i] === ":") count++;
+    }
+    check(count === (obj.filter ? 9 : 7), "rule");
+    return obj;
+  }
+
+  function indexes(header, rule) {
+    checkRules(rule);
+    check(header.every(cleanHead), "headers");
+    // Reject visually similar labels. Actual matching remains exact, so a
+    // casing change or renamed header never redirects an old selection.
+    const normalized = header.map(v => v.normalize("NFKC").toLowerCase());
+    check(new Set(normalized).size === header.length, "headers");
+    const map = new Map(header.map((field, i) => [field, i]));
+    const index = field => {
+      check(map.has(field), "missing");
+      return map.get(field);
+    };
+    const columns = rule.columns.map(index);
+    const filter = rule.filter ? index(rule.filter.column) : null;
+    const key = rule.key ? index(rule.key) : null;
+    return {columns, filter, key};
+  }
+
+  function bind(rows, rule) {
+    const {columns, filter, key} = indexes(rows[0], rule);
+    const included = [];
+    for (let i = 1; i < rows.length; i++) {
+      if (filter === null || rows[i][filter] === rule.filter.equals) included.push(i);
+    }
+    check(included.length > 0, "noRows");
+    if (key !== null) {
+      const keys = new Set();
+      for (const index of included) {
+        const value = rows[index][key];
+        check(value.trim() && !keys.has(value), "keys", index + 1);
+        keys.add(value);
+      }
+      // Binary string order, without locale or numeric conversions.
+      included.sort((a, b) => rows[a][key] < rows[b][key] ? -1 : rows[a][key] > rows[b][key] ? 1 : 0);
+    }
+    return {columns, records: [0, ...included]};
+  }
+
+  function render(rows, columns, records, align) {
+    const selected = project(records.map(i => rows[i]), columns);
+    const {md, markers, bytes} = makeTable(selected, align);
+    return {
+      md, markers, records, columns, rows: selected,
+      counts: {
+        format: "csv-table-check/1", inputRows: rows.length - 1, publishedRows: selected.length - 1,
+        inputColumns: rows[0].length, publishedColumns: columns.length, tableBytes: bytes
+      }
+    };
+  }
+  function publish(source, rules) {
+    const rule = typeof rules === "string" ? readRules(rules) : checkRules(rules);
+    const rows = readTable(source, separators[rule.delimiter]);
+    const {columns, records} = bind(rows, rule);
+    return render(rows, columns, records, rule.align);
+  }
+  return Object.freeze({
+    limits, separators, TableError, check, byteLength, valid, namePattern,
+    decode, readTable, parseInput, project, makeTable, escapeCell,
+    checkRules, readRules, indexes, bind, render, publish
   });
-  const line=cells=>"| "+cells.join(" | ")+" |";
-  return {markers,md:[line(head.map(escapeCell)),line(markers),...body.map(r=>line(r.map(escapeCell)))].join("\n")+"\n"};
+})();
+if (typeof module !== "undefined" && module.exports) module.exports = Table;
+
+/* Replace one generated table only after checking its last published text. MIT. */
+"use strict";
+const ManagedTable = ((table) => {
+  const {check, namePattern, limits, valid, byteLength} = table;
+  const marker = /^<!-- csv-table:([A-Za-z][A-Za-z0-9_-]{0,47}) (start(?: sha256=([a-f0-9]{64}))?|end) -->$/;
+  const gap = s => s === undefined || /^[ \t]*$/.test(s);
+
+  function linesOf(raw) {
+    check(valid(raw) && raw.length <= limits.document && byteLength(raw) <= limits.document &&
+      !/\r(?!\n)/.test(raw), "document");
+    // Keep original offsets. Convert only the inserted block to the local EOL.
+    const lines = [];
+    let start = raw.startsWith("\uFEFF") ? 1 : 0;
+    while (start < raw.length) {
+      const lf = raw.indexOf("\n", start);
+      const next = lf < 0 ? raw.length : lf + 1;
+      const end = lf < 0 ? next : raw[lf - 1] === "\r" ? lf - 1 : lf;
+      lines.push({start, end, next, text: raw.slice(start, end)});
+      check(lines.length <= limits.lines, "document");
+      start = next;
+    }
+    return lines;
+  }
+
+  function locate(raw, id) {
+    check(typeof id === "string" && namePattern.test(id), "id");
+    const lines = linesOf(raw);
+    let fence = null, until = "", front = "", open = null, pair = null;
+    const ids = new Set();
+    for (let n = 0; n < lines.length; n++) {
+      const line = lines[n], text = line.text;
+      if (n === 0 && (text === "---" || text === "+++")) {front = text; continue;}
+      if (front) {
+        if (text === front || (front === "---" && text === "...")) front = "";
+        continue;
+      }
+      if (until) {
+        if (text.toLowerCase().includes(until)) until = "";
+        continue;
+      }
+      if (fence) {
+        const close = /^ {0,3}(\x60+|~+)[ \t]*$/.exec(text);
+        if (close && close[1].length >= fence.length && close[1][0] === fence[0]) fence = null;
+        continue;
+      }
+      const start = /^ {0,3}(\x60{3,}|~{3,})/.exec(text);
+      if (start && (start[1][0] !== "\x60" || !text.slice(start[0].length).includes("\x60"))) {
+        fence = start[1];
+        continue;
+      }
+      const tag = /^ {0,3}<(pre|script|style|textarea|code)(?:[ \t>]|$)/i.exec(text);
+      if (tag) {
+        const end = "</" + tag[1].toLowerCase() + ">";
+        if (!text.toLowerCase().includes(end)) until = end;
+        continue;
+      }
+      const match = marker.exec(text);
+      if (!match) {
+        // Reserved at the start of a line. Refuse common typos instead of
+        // searching for a second pair elsewhere in the document.
+        check(!/^[ \t]*<!--[ \t]*csv-table:/i.test(text), "markers");
+        if (/^ {0,3}<!--/.test(text) && !text.includes("-->")) until = "-->";
+        continue;
+      }
+      const [, name, kind, digest] = match;
+      check(namePattern.test(name), "markers");
+      if (kind !== "end") {
+        check(!open && !ids.has(name) && gap(lines[n - 1]?.text), "markers");
+        ids.add(name);
+        open = {name, digest, line};
+      } else {
+        check(open && open.name === name && gap(lines[n + 1]?.text), "markers");
+        if (name === id) {
+          pair = {start: open.line.start, end: line.end, digest: open.digest,
+            eol: raw.slice(open.line.end, open.line.next),
+            body: raw.slice(open.line.next, line.start).replaceAll("\r\n", "\n")};
+        }
+        open = null;
+      }
+    }
+    check(!open, "markers");
+    return pair;
+  }
+
+  // A checksum detects accidental edits to a generated block. It is public,
+  // covers only published Markdown, and does not authenticate the document.
+  async function checksum(id, body) {
+    const subtle = globalThis.crypto?.subtle ??
+      (typeof require === "function" ? require("node:crypto").webcrypto.subtle : null);
+    check(subtle, "digest");
+    const input = new TextEncoder().encode("csv-table/1\n" + id + "\n" + body);
+    let hash;
+    try { hash = await subtle.digest("SHA-256", input); }
+    catch { throw new table.TableError("digest"); }
+    return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+  }
+
+  function initial(id) {
+    check(typeof id === "string" && namePattern.test(id), "id");
+    return "<!-- csv-table:" + id + " start -->\n<!-- csv-table:" + id + " end -->";
+  }
+
+  async function block(id, md) {
+    check(typeof id === "string" && namePattern.test(id), "id");
+    check(valid(md) && md.endsWith("\n") && !md.includes("\r"), "document");
+    const body = "\n" + md + "\n";
+    const sum = await checksum(id, body);
+    const text = "<!-- csv-table:" + id + " start sha256=" + sum + " -->\n" + body +
+      "<!-- csv-table:" + id + " end -->";
+    check(byteLength(text) <= limits.document, "document");
+    return text;
+  }
+
+  function compareRows(before, after) {
+    // Count changed cell positions only if the headers, order and dimensions
+    // match. This is a positional check, never an inferred join on row identity.
+    const parse = body => body.split("\n").filter(Boolean);
+    const old = parse(before), next = parse(after);
+    if (old.length !== next.length || old.length < 2 || old[0] !== next[0]) return null;
+    const cells = row => row.slice(2, -2).split(" | ");
+    const width = cells(next[0]).length;
+    const positions = [];
+    let changedCells = 0, changedRows = 0;
+    for (let i = 2; i < next.length; i++) {
+      if (old[i] === next[i]) continue;
+      const a = cells(old[i]), b = cells(next[i]);
+      if (a.length !== width || b.length !== width) return null;
+      changedRows++;
+      for (let j = 0; j < width; j++) {
+        if (a[j] !== b[j]) {
+          changedCells++;
+          if (i <= 101) positions.push([i - 1, j]);
+        }
+      }
+    }
+    return {changedCells, changedRows, alignmentChanged: old[1] !== next[1], positions};
+  }
+
+  async function review(raw, id, output) {
+    const location = locate(raw, id);
+    const result = (state, text = null, delta = null) => {
+      const {positions = [], ...fields} = delta || {};
+      return {
+        state, text, positions,
+        counts: {...output.counts, state, comparison: delta ? fields : null}
+      };
+    };
+    if (!location) return result("missing");
+    const {start, end, digest, eol, body} = location;
+    check(eol === "\n" || eol === "\r\n", "markers");
+    if (digest) {
+      if (await checksum(id, body) !== digest) return result("conflict");
+      if (body === "\n" + output.md + "\n") return result("current", raw, compareRows(body, output.md));
+    } else if (!/^[ \t\n]*$/.test(body)) return result("conflict");
+    const generated = (await block(id, output.md)).replaceAll("\n", eol);
+    const text = raw.slice(0, start) + generated + raw.slice(end);
+    // Refuse an output that cannot be reopened or found with the same rules.
+    const saved = locate(text, id);
+    check(saved && saved.body === "\n" + output.md + "\n" && saved.digest, "markers");
+    return result(digest ? "stale" : "empty", text, digest ? compareRows(body, output.md) : null);
+  }
+  return Object.freeze({initial, locate, block, review});
+})(typeof module !== "undefined" && module.exports ? require("./table.cjs") : Table);
+if (typeof module !== "undefined" && module.exports) module.exports = ManagedTable;
+
+const examples = {"after.csv":"Owner,Seats,Workshop,Time,Staff note,Status\nAri,18,Comets,13:00,Room confirmed,Draft\nJin,6,Light trails,11:00,Blackout cloth,Public\nFlo,8,Sky maps,09:30,Meet at desk A,Public\nJin,30,Q&A,14:00,Wait for approval,Hold\nAri,5,A | B lab,10:15,Extra headsets,Public\n","private-change.csv":"Owner,Seats,Workshop,Time,Staff note,Status\nAri,18,Comets,13:00,Room confirmed,Draft\nJin,6,Light trails,11:00,Blackout cloth,Public\nFlo,8,Sky maps,09:30,Meet at desk A,Public\nJin,30,Q&A,14:00,Wait for approval,Hold\nAri,12,A | B lab,10:15,Extra headsets,Public\n","public.json":"{\n  \"format\": \"csv-table/1\",\n  \"id\": \"workshops\",\n  \"delimiter\": \"comma\",\n  \"align\": \"auto\",\n  \"columns\": [\"Time\", \"Workshop\", \"Seats\"],\n  \"filter\": {\"column\": \"Status\", \"equals\": \"Public\"},\n  \"key\": \"Time\"\n}\n","schedule.md":"# Saturday workshops\n\nAll times are local. Arrive five minutes early.\n\n\u003c!-- csv-table:workshops start sha256=eaf362343cca11cc3fa36d396b6e6393b92d84e426d477bc9a4121a33e2c69af -->\n\n| Time | Workshop | Seats |\n| :--- | :--- | ---: |\n| 09:30 | Sky maps | 8 |\n| 10:15 | A &#124; B lab | 12 |\n| 11:00 | Light trails | 6 |\n\n\u003c!-- csv-table:workshops end -->\n\nBring a notebook. No registration fee.\n","manual.md":"# Saturday workshops\n\nAll times are local. Arrive five minutes early.\n\n\u003c!-- csv-table:workshops start sha256=eaf362343cca11cc3fa36d396b6e6393b92d84e426d477bc9a4121a33e2c69af -->\n\n| Time | Workshop | Seats |\n| :--- | :--- | ---: |\n| 09:30 | Sky maps | 8 |\n| 10:15 | A &#124; B lab | 7 |\n| 11:00 | Light trails | 6 |\n\n\u003c!-- csv-table:workshops end -->\n\nBring a notebook. No registration fee.\n"};
+// Only this original, still-empty page is eligible for the offline download.
+const pristine = "<!doctype html>\n" + document.documentElement.outerHTML + "\n";
+const $ = id => document.getElementById(id);
+const labels = {
+  local: ["Local only", "在本机处理"],
+  offline: ["↓ Save app", "↓ 离线版"],
+  headline: ["Which rows can go public?", "这张表，哪些内容可以公开？"],
+  intro: ["Choose what to share, preview a GitHub table and check a README before updating it.",
+    "选择公开的行和列，预览 GitHub 表格，更新 README 前先核对差异。"],
+  demo: ["Load example", "载入示例"], clear: ["Clear", "清空"], open: ["Open CSV / TSV", "打开 CSV / TSV"],
+  example: ["EXAMPLE", "示例"], cases: ["Workshop example", "工作坊示例"],
+  sampleChange: ["Seats changed", "名额变了"], samplePrivate: ["Private edits", "只改备注"],
+  sampleManual: ["Manual edit", "手动改表"], sampleMissing: ["Missing column", "少了一列"],
+  storyChange: ["Columns moved. One public seat count changed.", "列顺序打乱，公开名额有一处变化。"],
+  storyPrivate: ["Staff notes and column order changed. The public table should stay put.", "内部备注和列顺序变了，公开表格应保持不变。"],
+  storyManual: ["Someone edited a seat count in the README.", "有人直接修改了 README 里的名额。"],
+  storyMissing: ["The export renamed Seats to Capacity.", "导出时，Seats 改名为 Capacity。"],
+  jumpInputs: ["Edit the source and rules ↓", "编辑原表和发布规则 ↓"],
+  jumpPreview: ["Back to the public preview ↑", "返回公开预览 ↑"],
+  source: ["Source & rules", "原表和规则"], loadRules: ["Load rules", "导入规则"],
+  edit: ["Paste or inspect the source", "粘贴或查看表格原文"],
+  raw: ["Original data · may include private fields", "原始数据可能包含内部信息"],
+  limit: ["UTF-8 files up to 2 MB. Paste up to 2 million characters.", "UTF-8 文件最多 2 MB，粘贴最多 200 万字符。"],
+  separator: ["Delimiter", "分隔符"], auto: ["Detect", "自动识别"],
+  comma: ["Comma", "逗号"], tab: ["Tab", "制表符"], semicolon: ["Semicolon", "分号"],
+  convert: ["Convert", "转换"], fields: ["Public columns", "公开列"],
+  filter: ["Rows and order", "筛选和排序"], field: ["Include rows where", "筛选条件列"],
+  all: ["All rows", "全部行"], equals: ["Exactly equals", "精确等于"],
+  sort: ["Sort by unique key", "按唯一键排序"], unsorted: ["Source order", "保留原顺序"],
+  align: ["Alignment", "对齐"], alignAuto: ["Numbers right", "数字靠右"],
+  alignLeft: ["All left", "全部靠左"], alignCenter: ["All centered", "全部居中"],
+  release: ["Start over", "重新开始"], saveRules: ["Save rules", "保存规则"],
+  held: ["Rules follow column names. New columns stay out. Rules include selected names and the filter value.", "按列名保留选择，新列不会自动加入。规则文件含列名和筛选值。"],
+  free: ["All columns selected. Check the public values before sharing. New columns stay out on reload.", "已选择全部列。分享前请核对公开内容。下次载入时，新列不会自动加入。"],
+  fix: ["Fix the settings or start over before switching files.", "请先修改设置或重新开始，再切换文件。"],
+  oneTime: ["Unnamed or repeated headers allow a one-time conversion only. Rename them to reuse rules.", "无名或重复表头仅支持单次转换。请重命名后再保存规则。"],
+  rulesWaiting: ["Rules loaded. Open or paste the source table to apply them.", "已载入规则。打开或粘贴表格即可应用。"],
+  heldWaiting: ["Saved selection held. Convert to recheck the column names.", "保留了此前的选择。转换时会重新检查列名。"],
+  invalidHold: ["The previous selection cannot be reused safely. Start over before importing another file.", "上一份表格的选择无法安全复用。请先点「重新开始」，再导入新文件。"],
+  emptyHint: ["Open a file or paste text to begin.", "打开文件或粘贴数据即可开始。"],
+  reparse: ["The source changed. Select Convert to refresh the table.", "原表有变化，请点「转换」刷新。"],
+  load: ["Reading locally…", "正在本机读取…"],
+  orderEarlier: ["Move earlier", "向前移"], orderLater: ["Move later", "向后移"], blank: ["Untitled", "无标题"],
+  published: ["Public table", "公开表格"], view: ["View public table", "查看公开表格"], preview: ["Preview", "预览"],
+  empty: ["Choose your data and check the columns to preview the published table.", "选择数据和要公开的列后，这里会显示预览。"],
+  emptyError: ["Check the source and rules. The previous result has been cleared.", "请核对原表和规则。已清空此前的结果。"],
+  paste: ["Paste data", "粘贴原表"], save: ["Save table.md", "保存 table.md"],
+  copy: ["Copy Markdown", "复制 Markdown"], copied: ["Markdown copied.", "Markdown 已复制。"],
+  blocked: ["Clipboard unavailable. Use Save table.md or select the Markdown.", "无法访问剪贴板。请下载文件或选中 Markdown 原文复制。"],
+  sync: ["README check", "核对 README"], openDoc: ["Open Markdown", "打开 Markdown"],
+  id: ["Table ID", "表格标识"], loaded: ["Document loaded", "文档已载入"], noDoc: ["Optional · no document", "可选，尚未打开文档"],
+  demoDoc: ["Sample README", "示例 README"], dropDoc: ["Detach", "移除"],
+  saveDoc: ["Save updated README", "另存 README 副本"],
+  saveBlock: ["Save table block", "保存表格区块"], counts: ["Counts only", "仅导出统计"],
+  none: ["Optional", "可选"], hold: ["Check input", "请核对"], pass: ["Current", "已同步"],
+  update: ["Update ready", "可更新"], halt: ["Stopped", "已停止"],
+  help: ["Set up a README and run the check in CI", "如何设置 README 和自动检查"],
+  guide: ["Save the table block. Paste it on its own, with blank lines before and after it. Keep the two marker lines. Later, load your saved rules, the new data and the document.",
+    "保存表格区块，粘贴到文档中，前后留空行，保留首尾两行标记。下次导入规则、新数据和文档即可。"],
+  guard: ["The marker checks for edits to the generated text. It cannot authenticate a file. Use trusted files and ordinary top-level Markdown. To begin with an empty block use these two lines.",
+    "标记用于发现生成区的手工改动，不能验证文件来源。请只使用可信文件，在 Markdown 顶层放置区块。也可用下面两行建立空区块。"],
+  command: ["From a checkout with Node.js 22+, check for changes without writing.", "在源码目录用 Node.js 22+ 做只读检查。"],
+  exit: ["Exit 0 means current. Exit 1 means changes or a conflict. Exit 2 means invalid input. The browser always saves a separate copy.", "退出 0 表示已同步，1 表示待更新或存在冲突，2 表示输入错误。网页始终另存副本。"],
+  review: ["Check public values before sharing. A document download keeps all surrounding text. Counts omit names and cell values.", "分享前请核对公开值。文档副本保留表格外的全部内容。统计省略列名和单元格值。"],
+  sourceLink: ["Source & CLI on GitHub ↗", "GitHub 源码和命令行 ↗"],
+  pendingTitle: ["Checking the local document…", "正在核对本地文档…"],
+  noTable: ["Choose a table first", "请先准备表格"],
+  noTableBody: ["Convert the source and select the public columns.", "转换原表并选择要公开的列。"],
+  noDocTitle: ["Add a table to your README", "把表格加入 README"],
+  noDocBody: ["Save a table block to paste into a document, or open a Markdown file with a matching block.", "保存表格区块并粘贴到文档中，或选择一份已含对应区块的 Markdown 文件。"],
+  noId: ["Use a valid table ID", "请使用有效标识"],
+  fresh: ["Ready to fill the empty block", "可以填入空区块"],
+  freshBody: ["The surrounding text will stay byte-for-byte the same.", "表格外的文字逐字节保留。"],
+  current: ["The public table is up to date", "公开表格无需更新"],
+  currentBody: ["The selected columns, rows, ordering and alignment match the document. No rewrite needed.", "入选的列、行、顺序和对齐方式都与文档一致，无需改写。"],
+  onlyFormat: ["Table formatting changed", "表格格式有变化"],
+  structure: ["Table layout or row count changed", "表格结构或行数有变化"],
+  structureBody: ["Review the complete public table before saving a copy. Individual positions may no longer match.", "位置可能已经变化，请核对整张公开表格后另存。"],
+  staleBody: ["Highlighted positions differ from the last generated table. Text outside the block is preserved.", "高亮位置与上次生成的表格不同。区块外的文字保持原样。"],
+  changedBody: ["The generated table differs. Save a copy after reviewing the new values.", "当前结果和上次生成的表格不同。请核对新值后另存副本。"],
+  conflict: ["Manual edit detected", "检测到手工改动"],
+  conflictBody: ["The saved block no longer matches its marker. Review the document before replacing anything. The original stays untouched.", "原表格与标记记录不符。请先核对手工改动，本次不会生成文档副本。"],
+  missing: ["No matching table block", "没有匹配的表格区块"],
+  missingBody: ["Check the ID or paste a new block into the document. No text was replaced.", "请核对标识，或先把新区块粘贴到文档中。未替换文字。"],
+  invalid: ["Check the table settings", "请检查表格设置"],
+  readFailed: ["That file could not be read. Try a local UTF-8 file.", "读取失败，请选择本地 UTF-8 文件。"],
+  oneFile: ["Drop one CSV, TSV, Markdown or rules file at a time.", "每次拖入一份 CSV、TSV、Markdown 或规则文件。"],
+  privateBody: ["Only the generated table can be replaced. Review all other text in your document separately.", "仅允许替换生成的表格，请另行核对文档中的其他内容。"]
+};
+
+let zh = navigator.language.toLowerCase().startsWith("zh");
+const L = key => labels[key][+zh];
+const text = (id, value) => { $(id).textContent = value; };
+const count = n => n.toLocaleString(zh ? "zh-CN" : "en-US");
+const quantity = (n, en, cn) => count(n) + (zh ? " " + cn : " " + en + (n === 1 ? "" : "s"));
+const json = value => JSON.stringify(value, null, 2) + "\n";
+const label = (v, width = 100) => v.length <= width ? v : v.slice(0, width) + "…";
+const message = error => error instanceof Table.TableError ? error.format(zh) : L(error);
+const prefix = (en, cn) => zh ? cn : en;
+const sepName = sep => Object.keys(Table.separators).find(k => Table.separators[k] === sep);
+const chosenSep = () => $("delimiter").value === "tab" ? "\t" : $("delimiter").value;
+const setSep = value => { $("delimiter").value = value === "\t" ? "tab" : value; };
+const LIMIT_PREVIEW = 100;
+const LIMIT_CODE = 20000;
+const mk = (tag, content = "", cl = "") => {
+  const el = document.createElement(tag);
+  if (cl) el.className = cl;
+  el.textContent = content;
+  return el;
+};
+const fileName = "csv-markdown-workbench.html";
+function save(name, raw, type = "text/markdown") {
+  const url = URL.createObjectURL(new Blob([raw], {type: type + ";charset=utf-8"}));
+  const link = mk("a");
+  link.download = name;
+  link.href = url;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
-let output="", table=null, serial=0;
-function resetOutput() {
-  output="";$("output").textContent="";$("preview").replaceChildren();
-  $("save").disabled=$("copy").disabled=true;statusMessage("");
+
+let table = null, include = [], filter = null, sort = null;
+let held = null, mustClear = false, scenario = "";
+let result = null, doc = null, review = null, rule = null;
+let failure = null, docFailure = null, checking = false, loading = false;
+let sampleData = false, sampleDoc = false;
+let access = 0, generation = 0, codeMode = false;
+
+const newRule = () => {
+  const headers = table.rows[0];
+  return {
+    format: "csv-table/1", id: $("tableId").value, delimiter: sepName(table.delimiter),
+    align: $("align").value, columns: include.map(i => headers[i]),
+    filter: filter === null ? null : {column: headers[filter], equals: $("equals").value},
+    key: sort === null ? null : headers[sort]
+  };
+};
+function invalidate() {
+  generation++;
+  result = rule = review = failure = docFailure = null;
+  checking = false;
+  $("output").textContent = $("copied").textContent = "";
+  $("preview").replaceChildren();
 }
-function invalidate(){
-  serial++;table=null;$("fields").replaceChildren();$("columns").hidden=true;resetOutput();
-}
-function render(){
-  resetOutput();
-  if(!table)return;
-  try {
-    const columns=Array.from($("fields").querySelectorAll("input:checked"),item=>Number(item.value));
-    const rows=project(table.rows,columns);
-    const result=makeTable(rows,$("align").value);
-    output=result.md;
-    rows.slice(0,101).forEach((r,i)=>{
-      const tr=$("preview").insertRow();
-      r.forEach((v,j)=>{const cell=document.createElement(i===0?"th":"td");
-        cell.textContent=v;cell.style.whiteSpace="pre-line";cell.style.textAlign=result.markers[j]==="---:"?"right":result.markers[j]===":---:"?"center":"left";tr.append(cell);});
-    });
-    $("output").textContent=output;$("save").disabled=$("copy").disabled=false;
-    const sep=table.delimiter==="\t"?"Tab":table.delimiter===","?"Comma":"Semicolon";
-    statusMessage(sep+" · "+(rows.length-1)+" data rows · "+columns.length+" / "+table.rows[0].length+" columns. Preview shows up to 100 data rows.");
-  }catch(e){statusMessage(e.message,true);}
-}
-function convert(){
-  if (table) return render();
+function clearSource() {
   invalidate();
-  try{
-    const delimiter=$("delimiter").value;
-    table=parseInput($("source").value,delimiter==="tab"?"\t":delimiter);
-    table.rows[0].forEach((name,j)=>{
-      const label=document.createElement("label"),box=document.createElement("input");
-      box.type="checkbox";box.value=String(j);box.checked=true;box.onchange=render;
-      label.append(box,(j+1)+". "+(name||"(untitled)"));$("fields").append(label);
-    });
-    $("columns").hidden=false;render();
-  }catch(e){statusMessage(e.message,true);}
+  table = null;
+  include = [];
+  filter = sort = null;
+  $("fields").replaceChildren();
+  $("where").replaceChildren();
+  $("sort").replaceChildren();
+  $("equals").value = "";
 }
-function demo(){invalidate();$("delimiter").value="auto";$("align").value="auto";$("source").value='Topic,Minutes,Notes\nOptics,45,"Fringes, contrast"\nCode,30,"A | B\nSecond line"';convert();}
-$("source").oninput=$("delimiter").onchange=invalidate;
-$("align").onchange=render;$("convert").onclick=convert;$("demo").onclick=demo;
-$("clear").onclick=()=>{invalidate();$("source").value="";$("source").focus();};
-$("save").onclick=()=>downloadText("table.md",output);
-$("copy").onclick=async()=>{
-  const current=output;
-  try {await navigator.clipboard.writeText(current);if(output===current)statusMessage("Markdown copied · 已复制");}
-  catch {if(output===current)statusMessage("Clipboard unavailable. Download the Markdown file. 请改用下载。",true);}
+function start() {
+  access++;
+  loading = false;
+  clearSource();
+  doc = held = null;
+  sampleData = sampleDoc = mustClear = codeMode = false;
+  scenario = "";
+  $("tableId").value = "public";
+  $("source").value = "";
+  $("delimiter").value = $("align").value = "auto";
+  $("guide").open = false;
+}
+function reset() {
+  start();
+  $("raw").open = true;
+  paint();
+  $("source").focus();
+}
+function choose(i) {
+  if (include.includes(i)) {
+    include = include.filter(k => k !== i);
+    if (sort === i) sort = null;
+  } else include.push(i);
+  edit();
+  const input = $("fields").querySelector('input[value="' + i + '"]');
+  if (input) input.focus({preventScroll: true});
+}
+function reorder(index, offset) {
+  const target = index + offset;
+  const id = include[index];
+  if (target < 0 || target >= include.length) return;
+  [include[index], include[target]] = [include[target], include[index]];
+  edit();
+  const row = $("fields").querySelector('input[value="' + id + '"]').closest(".fieldRow");
+  (row.querySelector('[data-step="' + offset + '"]:enabled') || row.querySelector("input")).focus();
+}
+function options(node, ids, empty, active) {
+  node.replaceChildren(new Option(empty, ""));
+  for (const i of ids) {
+    const name = label(table.rows[0][i] || L("blank"));
+    node.append(new Option(name, String(i)));
+  }
+  node.value = active === null ? "" : String(active);
+}
+function controls() {
+  $("columns").hidden = !table;
+  if (!table) return;
+  const headers = table.rows[0];
+  const fragment = document.createDocumentFragment();
+  for (const [i, header] of headers.entries()) {
+    const position = include.indexOf(i);
+    const name = label(header || L("blank"));
+    const row = mk("div", "", "fieldRow" + (position >= 0 ? " isOn" : ""));
+    const item = mk("label");
+    const box = mk("input");
+    box.type = "checkbox";
+    box.checked = position >= 0;
+    box.value = String(i);
+    box.onchange = () => choose(i);
+    box.setAttribute("aria-label", (i + 1) + ". " + name);
+    const caption = mk("span", name);
+    if (name !== header) caption.title = label(header, 1024);
+    item.append(box, caption);
+    row.append(item);
+    if (position >= 0) {
+      row.append(mk("span", String(position + 1), "order"));
+      for (const step of [-1, 1]) {
+        const button = mk("button", step < 0 ? "↑" : "↓");
+        button.title = L(step < 0 ? "orderEarlier" : "orderLater") + " · " + name;
+        button.setAttribute("aria-label", button.title);
+        button.dataset.step = String(step);
+        button.disabled = position + step < 0 || position + step >= include.length;
+        button.onclick = () => reorder(position, step);
+        row.append(button);
+      }
+    }
+    fragment.append(row);
+  }
+  const scroll = $("fields").scrollTop;
+  $("fields").replaceChildren(fragment);
+  $("fields").scrollTop = scroll;
+  text("fieldCount", include.length + " / " + headers.length);
+  text("rowCount", (result ? count(result.rows.length - 1) : "—") + " / " + count(table.rows.length - 1));
+  options($("where"), headers.map((_, i) => i), L("all"), filter);
+  options($("sort"), include, L("unsorted"), sort);
+  $("equals").disabled = filter === null;
+}
+function parse() {
+  clearSource();
+  try {
+    if (mustClear) throw "invalidHold";
+    const parsed = Table.parseInput($("source").value, chosenSep());
+    if (held) {
+      const settings = {...held, delimiter: sepName(parsed.delimiter)};
+      const spec = Table.indexes(parsed.rows[0], settings);
+      include = spec.columns;
+      filter = spec.filter;
+      sort = spec.key;
+      $("tableId").value = settings.id;
+      $("equals").value = settings.filter?.equals || "";
+      $("align").value = settings.align;
+      held = settings;
+    } else {
+      include = parsed.rows[0].map((_, i) => i);
+    }
+    table = parsed;
+    if (!scenario) $("raw").open = false;
+    refresh(!!held);
+  } catch (error) {
+    failure = error instanceof Table.TableError ? error : error === "invalidHold" ? error : "readFailed";
+    paint();
+  }
+}
+
+function edit() {
+  access++;
+  loading = false;
+  scenario = "";
+  refresh(true);
+}
+function refresh(lock) {
+  invalidate();
+  const version = generation;
+  try {
+    Table.check(include.length, "select");
+    const candidate = newRule();
+    if (filter !== null) Table.check(candidate.filter.equals.trim(), "filter");
+    try {
+      Table.indexes(table.rows[0], candidate);
+      rule = candidate;
+      if (lock || table.rows.length > 1) {held = rule; mustClear = false;}
+    } catch (error) {
+      // One-time exports can address anonymous columns by position. They
+      // must never be rebound to a different file without an explicit reset.
+      if (lock || table.rows.length > 1) {held = null; mustClear = true;}
+      if (filter !== null || sort !== null || !["headers", "ruleSize", "rule", "id"].includes(error.code)) throw error;
+      docFailure = error;
+    }
+    if (rule && table.rows.length > 1) {
+      const {columns, records} = Table.bind(table.rows, rule);
+      result = Table.render(table.rows, columns, records, rule.align);
+    } else if (rule && (lock || doc !== null)) {
+      throw new Table.TableError("noRows");
+    } else {
+      result = Table.render(table.rows, include, table.rows.map((_, i) => i), $("align").value);
+    }
+  } catch (error) {
+    if (lock && !rule) {mustClear = true; held = null;}
+    failure = error instanceof Table.TableError ? error : "readFailed";
+  }
+  if (result && rule && doc !== null && !failure) {
+    checking = true;
+    ManagedTable.review(doc, rule.id, result).then(value => {
+      if (generation !== version) return;
+      review = value;
+      checking = false;
+      renderReview();
+      showResults();
+    }).catch(error => {
+      if (generation !== version) return;
+      docFailure = error instanceof Table.TableError ? error : "readFailed";
+      checking = false;
+      renderReview();
+    });
+  }
+  paint();
+}
+
+function shape(rows, columns) {
+  return quantity(rows, "row", "行") + (zh ? "、" : " · ") + quantity(columns, "column", "列");
+}
+
+function showResults() {
+  $("empty").hidden = !!result;
+  $("empty").querySelector("span").textContent = L(failure ? "emptyError" : "empty");
+  $("results").hidden = !result;
+  $("showPreview").disabled = $("showCode").disabled = $("copy").disabled = $("save").disabled = !result;
+  $("rendered").hidden = codeMode;
+  $("output").hidden = !codeMode;
+  $("showPreview").setAttribute("aria-pressed", String(!codeMode));
+  $("showCode").setAttribute("aria-pressed", String(codeMode));
+  text("bytes", "");
+  text("scope", "");
+  text("excluded", "");
+  if (!result) return;
+  const {md, rows, markers, counts} = result;
+  const {inputRows, inputColumns, publishedRows, publishedColumns, tableBytes} = counts;
+  text("bytes", quantity(tableBytes, "byte", "字节"));
+  text("scope", shape(publishedRows, publishedColumns));
+  const left = shape(inputRows - publishedRows, inputColumns - publishedColumns);
+  text("excluded", prefix("Excluded " + left, "排除 " + left));
+  text("output", label(md, LIMIT_CODE));
+
+  const header = mk("thead"), body = mk("tbody");
+  const changed = new Set((review?.positions || []).map(p => p.join(",")));
+  let length = 0, cropped = false;
+  // Limit DOM work without truncating the underlying Markdown or counts.
+  for (let i = 0; i < rows.length; i++) {
+    if (i > LIMIT_PREVIEW || i * markers.length >= 4000 || length >= 100000) {
+      cropped = true;
+      break;
+    }
+    const tr = mk("tr");
+    for (const [j, value] of rows[i].entries()) {
+      const aligned = markers[j] === "---:" ? "rightAlign" : markers[j] === ":---:" ? "centerAlign" : "";
+      const visible = label(value, Math.max(0, Math.min(3000, 100000 - length)));
+      length += visible.length;
+      if (visible !== value) cropped = true;
+      const cell = mk(i ? "td" : "th", visible, aligned);
+      if (!i) cell.scope = "col";
+      if (changed.has(i + "," + j)) {
+        cell.classList.add("hot");
+        cell.title = prefix("Changed position", "此处有变化");
+        cell.setAttribute("aria-label", cell.title + " · " + visible);
+      }
+      tr.append(cell);
+    }
+    (i ? body : header).append(tr);
+  }
+  $("preview").replaceChildren(header, body);
+  $("trim").hidden = !(codeMode ? md.length > LIMIT_CODE : cropped);
+  text("trim", prefix("Shortened preview. Copy and Save include the full public table.",
+    "这里显示部分内容。复制和保存均包含完整公开表格。"));
+}
+
+function changeNote() {
+  const [row, column] = review.positions[0];
+  const name = label(result.rows[0][column], 60);
+  const record = result.records[row] + 1;
+  $("which").hidden = false;
+  $("which").append(mk("span", prefix("Table row " + row + " · " + name + " · CSV record " + record,
+    "表格第 " + row + " 行 · " + name + " · 原表第 " + record + " 条记录")));
+  // A real README can contain sensitive old values. Show the old value only
+  // for the built-in, fully synthetic example.
+  if (scenario === "change" && sampleDoc) {
+    const old = ManagedTable.locate(doc, rule.id).body.split("\n").filter(Boolean)[row + 1];
+    const previous = old.slice(2, -2).split(" | ")[column];
+    $("which").append(mk("code", previous + " → " + result.rows[row][column]));
+  }
+}
+
+function renderReview() {
+  const id = $("tableId").value;
+  const valid = Table.namePattern.test(id);
+  const blocked = !!(failure || docFailure || !valid);
+  const hasDoc = doc !== null;
+  text("docStatus", L(hasDoc ? sampleDoc ? "demoDoc" : "loaded" : "noDoc"));
+  $("dropDoc").hidden = !hasDoc;
+  $("which").replaceChildren();
+  $("which").hidden = true;
+  text("markers", valid ? ManagedTable.initial(id) : L("noId"));
+  const state = blocked ? "invalid" : review?.state || "none";
+  $("saveDoc").disabled = !(review?.text && (state === "stale" || state === "empty"));
+  $("saveBlock").disabled = !result || !rule || blocked || checking || state === "conflict";
+  $("saveCounts").disabled = !result || checking;
+  $("verdict").dataset.state = state;
+  const show = (tag, title, detail) => {
+    text("statusTag", L(tag));
+    text("decision", title);
+    text("detail", detail);
+  };
+  if (blocked) return show("hold", L("invalid"), failure || docFailure ? message(failure || docFailure) : L("noId"));
+  if (!result) return show("none", L("noTable"), L("noTableBody"));
+  if (checking) return show("none", L("pendingTitle"), "");
+  if (!review) return show("none", L("noDocTitle"), L("noDocBody"));
+  if (state === "current") return show("pass", L("current"), L("currentBody"));
+  if (state === "conflict" || state === "missing") return show("halt", L(state), L(state + "Body"));
+  if (state === "empty") return show("update", L("fresh"), L("freshBody"));
+  const delta = review.counts.comparison;
+  if (!delta) return show("update", L("structure"), L("structureBody"));
+  if (!delta.changedCells) return show("update", L("onlyFormat"), L("changedBody"));
+  const n = quantity(delta.changedCells, "cell", "个单元格");
+  const title = prefix(n + " changed", n + "有变化");
+  if (review.positions.length) changeNote();
+  show("update", title, L(review.positions.length && !codeMode ? "staleBody" : "changedBody"));
+}
+
+function paint() {
+  document.documentElement.lang = zh ? "zh-CN" : "en";
+  for (const el of document.querySelectorAll("[data-l]")) el.textContent = L(el.dataset.l);
+  for (const el of document.querySelectorAll("[data-aria]")) el.setAttribute("aria-label", L(el.dataset.aria));
+  text("lang", zh ? "English" : "中文");
+  $("lang").lang = zh ? "en" : "zh-CN";
+  $("cases").hidden = !scenario;
+  text("story", scenario ? L("story" + scenario[0].toUpperCase() + scenario.slice(1)) : "");
+  for (const item of document.querySelectorAll("[data-scenario]")) {
+    item.setAttribute("aria-pressed", String(scenario === item.dataset.scenario));
+  }
+  $("notice").hidden = !failure;
+  text("notice", failure ? message(failure) : "");
+  $("release").hidden = !held && !mustClear;
+  $("saveRules").disabled = !rule || !result;
+  $("hold").classList.toggle("active", !!held || mustClear);
+  const all = table && filter === null && include.length === table.rows[0].length;
+  const active = failure ? "fix" : !rule ? "oneTime" : all ? "free" : "held";
+  const waiting = mustClear ? "invalidHold" : held ? $("source").value ? "heldWaiting" : "rulesWaiting" : "emptyHint";
+  text("hold", L(table ? active : waiting));
+  let status = L(loading ? "load" : $("source").value ? failure ? "hold" : "reparse" : "emptyHint");
+  if (table) status = L(sepName(table.delimiter)) + " · " + shape(table.rows.length - 1, table.rows[0].length);
+  text("status", status);
+  $("convert").disabled = loading;
+  $("tableId").disabled = loading || (!table && !!held);
+  controls();
+  showResults();
+  renderReview();
+}
+
+function demo(key = "change") {
+  start();
+  scenario = key;
+  sampleData = sampleDoc = true;
+  held = Table.readRules(examples["public.json"]);
+  $("tableId").value = held.id;
+  setSep(Table.separators[held.delimiter]);
+  doc = examples[key === "manual" ? "manual.md" : "schedule.md"];
+  const original = examples[key === "private" ? "private-change.csv" : "after.csv"];
+  $("source").value = key === "missing" ? original.replace(",Seats,", ",Capacity,") : original;
+  $("raw").open = false;
+  parse();
+}
+
+function applyRules(raw) {
+  const next = Table.readRules(raw);
+  held = next;
+  mustClear = false;
+  $("tableId").value = held.id;
+  setSep(Table.separators[held.delimiter]);
+  $("align").value = held.align;
+  if ($("source").value) parse();
+  else paint();
+}
+
+function readAgain() {
+  access++;
+  loading = false;
+  if (table) refresh(!!held || mustClear);
+  else {
+    invalidate();
+    paint();
+  }
+}
+
+async function loadFile(file, type) {
+  if (!file) return;
+  // Never combine sample content with a user's file. A failed replacement
+  // cannot expose old downloads or silently fall back to all columns.
+  if (sampleData) start();
+  const token = ++access;
+  loading = true;
+  scenario = "";
+  if (type === "table") {
+    clearSource();
+    $("source").value = "";
+  } else if (type === "rules") {
+    clearSource();
+    held = null;
+    mustClear = true;
+  } else {
+    doc = null;
+    sampleDoc = false;
+    invalidate();
+  }
+  paint();
+  try {
+    if (type === "table") Table.check(file.size <= Table.limits.bytes, "limits");
+    if (type === "rules") Table.check(file.size <= Table.limits.rules, "ruleSize");
+    if (type === "document") Table.check(file.size <= Table.limits.document, "document");
+    const raw = Table.decode(await file.arrayBuffer(), type);
+    if (token !== access) return;
+    loading = false;
+    if (type === "table") {
+      $("source").value = raw;
+      parse();
+    } else if (type === "rules") {
+      applyRules(raw);
+    } else {
+      Table.check(Table.valid(raw), "document");
+      doc = raw;
+      readAgain();
+    }
+  } catch (error) {
+    if (token !== access) return;
+    loading = false;
+    failure = error instanceof Table.TableError ? error : "readFailed";
+    paint();
+  }
+}
+
+function selectFile(button, input, type) {
+  $(button).onclick = () => $(input).click();
+  $(input).onchange = () => {
+    const file = $(input).files[0];
+    $(input).value = "";
+    if (file) loadFile(file, type);
+  };
+}
+selectFile("open", "file", "table");
+selectFile("loadRules", "ruleFile", "rules");
+selectFile("openDoc", "docFile", "document");
+
+$("clear").onclick = $("release").onclick = reset;
+$("demo").onclick = () => demo();
+for (const item of document.querySelectorAll("[data-scenario]")) {
+  item.onclick = () => demo(item.dataset.scenario);
+}
+$("lang").onclick = () => {
+  zh = !zh;
+  text("copied", "");
+  paint();
 };
-$("file").onchange=async e=>{
-  const file=e.target.files[0];e.target.value="";if(!file)return;
-  const request=++serial;
-  try{
-    if(file.size>2000000)throw Error();
-    const text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
-    if(request!==serial)return;
-    invalidate();$("source").value=text;$("delimiter").value="auto";convert();
-  }catch{if(request===serial)statusMessage("Use a UTF-8 file under 2 MB. 请选择 2 MB 以内的 UTF-8 文本。",true);}
+$("paste").onclick = () => {
+  $("raw").open = true;
+  $("source").focus();
 };
+$("source").oninput = () => {
+  const value = $("source").value;
+  if (sampleData) {
+    start();
+    $("source").value = value;
+  }
+  loading = false;
+  access++;
+  clearSource();
+  paint();
+};
+$("delimiter").onchange = () => {
+  scenario = "";
+  access++;
+  loading = false;
+  clearSource();
+  paint();
+};
+$("convert").onclick = () => {
+  if (!loading) parse();
+};
+$("align").onchange = edit;
+$("where").onchange = () => {
+  const value = $("where").value;
+  filter = value === "" ? null : Number(value);
+  $("equals").value = "";
+  edit();
+  if (filter !== null) $("equals").focus();
+};
+$("equals").oninput = edit;
+$("sort").onchange = () => {
+  const value = $("sort").value;
+  sort = value === "" ? null : Number(value);
+  edit();
+};
+$("tableId").oninput = () => {
+  if (table) edit();
+  else renderReview();
+};
+$("dropDoc").onclick = () => {
+  doc = null;
+  sampleDoc = false;
+  scenario = "";
+  readAgain();
+};
+function setMode(code) {
+  codeMode = code;
+  showResults();
+  renderReview();
+}
+$("showCode").onclick = () => setMode(true);
+$("showPreview").onclick = () => setMode(false);
+$("save").onclick = () => {
+  if (result) save("table.md", result.md);
+};
+$("saveRules").onclick = () => {
+  if (rule && result) save("rules.json", json(rule), "application/json");
+};
+$("saveCounts").onclick = () => {
+  if (result && !checking) save("counts.json", json(review?.counts || result.counts), "application/json");
+};
+$("saveBlock").onclick = async () => {
+  if (!rule || !result || $("saveBlock").disabled) return;
+  const version = generation;
+  try {
+    const raw = await ManagedTable.block(rule.id, result.md);
+    if (version === generation) save("table-block.md", raw + "\n");
+  } catch (error) {
+    if (version !== generation) return;
+    docFailure = error instanceof Table.TableError ? error : "readFailed";
+    renderReview();
+  }
+};
+$("saveDoc").onclick = () => {
+  if (!$("saveDoc").disabled && review?.text) save("README.updated.md", review.text);
+};
+$("copy").onclick = async () => {
+  if (!result) return;
+  const version = generation;
+  try {
+    await navigator.clipboard.writeText(result.md);
+    if (version === generation) text("copied", L("copied"));
+  } catch {
+    if (version === generation) {
+      setMode(true);
+      text("copied", L("blocked"));
+    }
+  }
+};
+$("offline").onclick = () => save(fileName, pristine, "text/html");
+document.addEventListener("dragover", event => {
+  if (!event.dataTransfer.types.includes("Files")) return;
+  event.preventDefault();
+  document.body.classList.add("drag");
+});
+document.addEventListener("dragleave", event => {
+  if (!event.relatedTarget) document.body.classList.remove("drag");
+});
+document.addEventListener("drop", event => {
+  if (!event.dataTransfer.types.includes("Files")) return;
+  event.preventDefault();
+  document.body.classList.remove("drag");
+  const files = event.dataTransfer.files;
+  if (files.length === 1) {
+    const file = files[0];
+    if (/\.(csv|tsv|txt)$/i.test(file.name)) return loadFile(file, "table");
+    if (/\.json$/i.test(file.name)) return loadFile(file, "rules");
+    if (/\.(md|markdown)$/i.test(file.name)) return loadFile(file, "document");
+  }
+  access++;
+  loading = false;
+  invalidate();
+  failure = "oneFile";
+  paint();
+});
+
+// Put the preview first on a phone, including in the keyboard reading order.
+const compact = matchMedia("(max-width:850px)");
+const right = document.querySelector(".right");
+function arrange() {
+  const pane = compact.matches ? right : $("inputs");
+  if ($("work").firstElementChild !== pane) $("work").prepend(pane);
+}
+function jump(id) {
+  $(id).focus({preventScroll: true});
+  $(id).scrollIntoView({block: "start"});
+}
+$("jumpInputs").onclick = () => jump("inputs");
+$("jumpPreview").onclick = () => jump("previewPane");
+compact.addEventListener("change", arrange);
+arrange();
 demo();
+
+})();
 </script>
 </body>
 </html>

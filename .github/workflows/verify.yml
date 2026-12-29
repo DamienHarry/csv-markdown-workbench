@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   test:
-    name: Check table import and Markdown conversion
+    name: Check public tables, rules and README updates
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -20,4 +20,7 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - run: node --test test.cjs
+      - run: node --test build.test.cjs publish.test.cjs test.cjs
+      - run: node build.cjs --check
+      - run: node table.cjs examples/after.csv --rules examples/public.json --document README.md --check
+      - run: node table.cjs examples/after.csv --rules examples/public.json --document README.zh-CN.md --check

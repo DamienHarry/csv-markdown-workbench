@@ -1,13 +1,7 @@
 "use strict";
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
-const {readFileSync}=require("node:fs");
-const {join}=require("node:path");
-const vm=require("node:vm");
-const html=readFileSync(join(__dirname,"index.html"),"utf8");
-const script=html.split("<script>")[1].split("</script>")[0];
-new vm.Script(script);
-const {readTable,parseInput,project,makeTable,escapeCell}=vm.runInNewContext(script.split("let output=\"\"")[0]+";({readTable,parseInput,project,makeTable,escapeCell})");
+const {readTable,parseInput,project,makeTable,escapeCell}=require("./src/table.cjs");
 
 test("detects only one consistent delimiter, including multiline values and BOM",()=>{
   for(const sep of [",",";","\t"]){

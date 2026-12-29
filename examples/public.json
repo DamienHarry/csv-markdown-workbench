@@ -1,0 +1,9 @@
+{
+  "format": "csv-table/1",
+  "id": "workshops",
+  "delimiter": "comma",
+  "align": "auto",
+  "columns": ["Time", "Workshop", "Seats"],
+  "filter": {"column": "Status", "equals": "Public"},
+  "key": "Time"
+}

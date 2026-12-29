@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Convert CSV or TSV to GitHub Markdown, filter public rows and check a generated README table without uploading either file.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@JS_HASH@@'; style-src 'sha256-@@CSS_HASH@@'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>CSV Markdown Workbench</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='1' y='1' width='38' height='38' rx='10' fill='%23673481'/%3E%3Cpath stroke='white' stroke-width='2.1' fill='none' stroke-linecap='round' stroke-linejoin='round' d='M18 30H9V10h22v8M9 16h22M9 23h8M16 16v14m6 2 3.5 3.5L33 22'/%3E%3C/svg%3E">
+<style>@@CSS@@</style>
+</head>
+<body>
+<header>
+  <div class="frame nav">
+    <div class="brand"><svg aria-hidden="true" viewBox="0 0 40 40"><rect x="1" y="1" width="38" height="38" rx="10" fill="currentColor"/>
+      <g stroke="white" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18 30H9V10h22v8M9 16h22M9 23h8M16 16v14"/><path d="m22 26 3.5 3.5L33 22" stroke-width="2.6"/></g>
+    </svg><span>CSV Markdown Workbench</span></div>
+    <div class="flex navTools"><span class="local" data-l="local"></span>
+      <button type="button" id="lang" class="plain">中文</button>
+      <button type="button" id="offline" class="compact" data-l="offline"></button>
+    </div>
+  </div>
+</header>
+<main class="frame">
+  <section class="lead split">
+    <div><h1 data-l="headline"></h1><p data-l="intro"></p></div>
+    <div class="flex">
+      <button id="demo" class="plain" data-l="demo"></button>
+      <button id="clear" data-l="clear"></button>
+      <button id="open" class="primary" data-l="open"></button>
+      <input id="file" hidden type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values">
+    </div>
+  </section>
+
+  <section class="try" id="cases">
+    <div class="flex"><span class="chip" data-l="example"></span><strong id="story"></strong></div>
+    <div class="choices" id="presets" role="group" data-aria="cases">
+      <button id="sampleChange" data-scenario="change" data-l="sampleChange"></button>
+      <button id="samplePrivate" data-scenario="private" data-l="samplePrivate"></button>
+      <button id="sampleManual" data-scenario="manual" data-l="sampleManual"></button>
+      <button id="sampleMissing" data-scenario="missing" data-l="sampleMissing"></button>
+    </div>
+  </section>
+  <p id="notice" role="alert" hidden></p>
+
+  <button class="shortcut" id="jumpInputs" data-l="jumpInputs"></button>
+  <div id="work" class="work">
+    <section id="inputs" class="card" tabindex="-1">
+      <div class="split">
+        <h2><span class="step">1</span><span data-l="source"></span></h2>
+        <button class="quiet" id="loadRules" data-l="loadRules"></button>
+        <input type="file" id="ruleFile" hidden accept=".json,application/json">
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <details id="raw">
+        <summary data-l="edit"></summary>
+        <label for="source" data-l="raw"></label>
+        <textarea id="source" spellcheck="false" autocomplete="off" autocapitalize="off" rows="6"></textarea>
+        <p class="small" data-l="limit"></p>
+      </details>
+      <div class="line">
+        <label class="fill"><span data-l="separator"></span>
+          <select id="delimiter">
+            <option value="auto" data-l="auto"></option>
+            <option value="," data-l="comma"></option>
+            <option value="tab" data-l="tab"></option>
+            <option value=";" data-l="semicolon"></option>
+          </select>
+        </label>
+        <button id="convert" data-l="convert"></button>
+      </div>
+      <div id="columns" hidden>
+        <div class="divider split">
+          <h3 data-l="fields"></h3><span id="fieldCount" class="count"></span>
+        </div>
+        <div id="fields" role="group" data-aria="fields"></div>
+        <div class="rowFilter">
+          <div class="split">
+            <h3 data-l="filter"></h3><span id="rowCount" class="count"></span>
+          </div>
+          <div class="duo">
+            <label><span data-l="field"></span><select id="where"></select></label>
+            <label><span data-l="equals"></span><input type="text" spellcheck="false" id="equals" maxlength="1024" autocomplete="off" autocapitalize="off"></label>
+          </div>
+          <div class="duo">
+            <label><span data-l="sort"></span><select id="sort"></select></label>
+            <label><span data-l="align"></span><select id="align"><option value="auto" data-l="alignAuto"></option><option value="left" data-l="alignLeft"></option><option value="center" data-l="alignCenter"></option></select></label>
+          </div>
+        </div>
+      </div>
+      <div class="rules">
+        <p id="hold"></p>
+        <div class="split">
+          <button class="quiet" id="release" data-l="release" hidden></button>
+          <button id="saveRules" data-l="saveRules" disabled></button>
+        </div>
+      </div>
+      <button class="shortcut" id="jumpPreview" data-l="jumpPreview"></button>
+    </section>
+
+    <div class="right">
+      <section class="card publishBox" id="previewPane" tabindex="-1">
+        <div class="split">
+          <h2><span class="step">2</span><span data-l="published"></span></h2>
+          <div id="display" role="group" class="choices" data-aria="view">
+            <button id="showPreview" aria-pressed="true" data-l="preview"></button>
+            <button id="showCode" aria-pressed="false">Markdown</button>
+          </div>
+        </div>
+        <div id="empty"><span data-l="empty"></span><button id="paste" data-l="paste"></button></div>
+        <div id="results" hidden>
+          <div class="split overview"><strong id="scope"></strong><span id="excluded"></span></div>
+          <div class="tableWrap" id="rendered" tabindex="0" role="region" data-aria="published">
+            <table id="preview"></table>
+          </div>
+          <pre id="output" tabindex="0" role="region" aria-label="Markdown" hidden></pre>
+          <p class="small" id="trim" hidden></p>
+        </div>
+        <div class="split resultBottom">
+          <span id="bytes"></span>
+          <div class="flex">
+            <button id="copy" data-l="copy" disabled></button>
+            <button id="save" data-l="save" disabled></button>
+          </div>
+        </div>
+        <span id="copied" role="status"></span>
+      </section>
+      <section class="card" id="documentPane">
+        <div class="split">
+          <h2><span class="step">3</span><span data-l="sync"></span></h2>
+          <button class="quiet" id="openDoc" data-l="openDoc"></button>
+          <input type="file" id="docFile" hidden accept=".md,.markdown,.txt,text/markdown">
+        </div>
+        <div class="target">
+          <label><span data-l="id"></span><input id="tableId" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="48" value="public"></label>
+          <div><span id="docStatus"></span><button id="dropDoc" class="plain" data-l="dropDoc" hidden></button></div>
+        </div>
+        <div id="verdict" data-state="none" role="status">
+          <div class="split stateHeading"><h3 id="decision"></h3><span id="statusTag"></span></div>
+          <p id="detail"></p>
+          <div id="which" hidden></div>
+        </div>
+        <div class="flex actions">
+          <button class="primary" id="saveDoc" data-l="saveDoc" disabled></button>
+          <button id="saveBlock" data-l="saveBlock" disabled></button>
+          <button id="saveCounts" class="plain" data-l="counts" disabled></button>
+        </div>
+        <details class="explain" id="guide">
+          <summary data-l="help"></summary>
+          <p data-l="guide"></p><p data-l="guard"></p>
+          <code id="markers"></code>
+          <p data-l="command"></p>
+          <pre tabindex="0" role="region" data-aria="command">node table.cjs data.csv --rules rules.json --document README.md --check</pre>
+          <p data-l="exit"></p>
+        </details>
+      </section>
+    </div>
+  </div>
+  <footer class="split">
+    <p data-l="review"></p>
+    <a href="https://github.com/DamienHarry/csv-markdown-workbench" target="_blank" rel="noopener noreferrer" data-l="sourceLink"></a>
+  </footer>
+</main>
+<script>@@JS@@</script>
+</body>
+</html>
