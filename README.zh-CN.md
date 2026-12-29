@@ -1,6 +1,6 @@
 # CSV Markdown Workbench
 
-[打开四组交互示例](https://damienharry.github.io/csv-markdown-workbench/) · [English](README.md) · [命令行](#命令行和持续集成) · [MIT](LICENSE)
+[打开四组交互示例](https://damienharry.github.io/csv-markdown-workbench/) · [English](README.md) · [命令行](#cli-and-ci) · [MIT](LICENSE)
 
 **内部表格里，哪些内容可以放进 README？** 选定公开列和筛选条件，保存规则。下次拿到新导出，即使表格增加了内部列、打乱了行列顺序，也能复用规则，在本机或 CI 中核对差异。
 
@@ -44,7 +44,7 @@
 
 下次导入规则、新数据和 Markdown 文档，核对高亮的位置，再另存副本。同一次使用中，有效的选择会按列名自动保留。处理无关的表格时，点「重新开始」清空原表、文档和规则。
 
-## 命令行和持续集成
+## <a name="cli-and-ci"></a>命令行和持续集成
 
 在仓库根目录运行。第一条只读检查这份中文说明。第二条根据旧日程**新建副本**，结果应与 [published.md](examples/published.md) 一致。
 
